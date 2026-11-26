@@ -2,7 +2,7 @@
 <html lang="fr" data-theme="light">
 <head>
 <meta charset="UTF-8">
-<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover, interactive-widget=resizes-content">
 <title>Emploi du temps — Labo RT Annecy</title>
 <!-- PWA : installable et utilisable hors ligne (voir sw.js et README.md) -->
 <link rel="manifest" href="manifest.webmanifest">
@@ -2225,11 +2225,6 @@ kbd{
    EASTER EGGS & DYNAMIC ELEMENTS
    ============================================================ */
 
-/* Floating particles canvas */
-#particles-canvas {
-  position:fixed;inset:0;pointer-events:none;z-index:0;opacity:.45;
-}
-[data-theme="dark"] #particles-canvas { opacity:.65; }
 
 /* Logo easter egg tooltip */
 .easter-tooltip {
@@ -2517,7 +2512,6 @@ html.kiosk .cal-wrapper{ margin:0; border-radius:0; }
    MODE ÉCO — activé par défaut, allège tout ce qui est décoratif
    Ne touche à aucune fonctionnalité : seulement le coût de rendu.
    ============================================================ */
-html.eco #particles-canvas,
 html.eco #corner-creature { display: none !important; }
 /* #custom-cursor reste affiché : le curseur natif est masqué plus haut,
    le cacher aussi laisserait l'écran sans aucun pointeur. La boucle tourne
@@ -4043,6 +4037,401 @@ html .jf-btn:not(.on){ background:transparent !important; border-style:dashed !i
 html .mbn-icon svg.px{ width:22px !important; height:22px !important; }
 html .mbn-btn:not(.active) .mbn-icon svg.px{ opacity:.8; }
 </style>
+
+<!-- ═══════════════════════════════════════════════════════════════════════
+     THÈME DE NOËL — html[data-saison="noel"] + data-phase (hiver | noel | nouvelan)
+     Voir reports/Thème de Noël du site.md. Règle d'or : la saison décore la
+     périphérie, elle ne touche jamais à une couleur qui porte une information
+     (types de cours, examens, ok/warn/bad, choix de couleur de l'utilisateur).
+     ═══════════════════════════════════════════════════════════════════════ -->
+<script>
+/* Activation AVANT le premier rendu (pas de flash) : réglage ade-saison = auto | on | off.
+   Aperçu sans rien enregistrer : ?saison=noel | ?saison=off, et &jour=1224 pour simuler une date. */
+var SAISON_DEFAUT = 'on';   // dossier pwa-noel = aperçu. Passer à 'auto' en production.
+window.appliquerSaison = function(){
+  var q = new URLSearchParams(location.search), choix = null;
+  try{ choix = localStorage.getItem('ade-saison'); }catch(e){}
+  choix = choix || SAISON_DEFAUT;
+  var md = +q.get('jour');
+  if(!md){ try{ var p = new Intl.DateTimeFormat('fr-FR',{timeZone:'Europe/Paris',month:'numeric',day:'numeric'}).formatToParts(new Date());
+    md = +p.filter(function(x){return x.type==='month';})[0].value*100 + +p.filter(function(x){return x.type==='day';})[0].value; }catch(e){ var d=new Date(); md=(d.getMonth()+1)*100+d.getDate(); } }
+  var fenetre = md >= 1201 || md <= 106;
+  var force = q.get('saison');
+  var on = force ? force === 'noel' : choix === 'on' ? true : choix === 'off' ? false : fenetre;
+  var phase = (md >= 1220 && md <= 1226) ? 'noel' : (md >= 1227 || md <= 106) ? 'nouvelan' : 'hiver';
+  if(choix === 'on' && !fenetre && !force) phase = 'noel';   // activé à la main hors saison : la totale
+  window.SAISON = {on:on, phase:phase, md:md, choix:choix};
+  var h = document.documentElement;
+  if(on){ h.dataset.saison = 'noel'; h.dataset.phase = phase; } else { delete h.dataset.saison; delete h.dataset.phase; }
+};
+appliquerSaison();
+var SAISON_CONFETTIS = ['#c8102e','#ffd75e','#1f7a55','#ffffff','#82c4ff','#e8b923'];
+/* Bonnet pixel (15 × 8) : sert au logo de la barre du haut et au splash */
+var SAISON_BONNET = ["....RRRRR......","...RRRRRRRR....","..RRRRRRRRRRR..","..RRRRRRR..RRW.",".RRRRRRRR...WWW",".RRRRRRRR....W.","WWWWWWWWWW.....","WgWWgWWWgW....."];
+var SAISON_BONNET_PAL = {R:'#c8102e', W:'#ffffff', g:'#d9e2ec'};
+
+/* ── Neige posée sur les panneaux : 3 sprites pixel, en clair et en sombre ──
+   W neige, H reflet, s ombre (dessous), i glace, t pointe de stalactite.
+   Le contour « O » est ajouté automatiquement au-dessus de la neige (mode clair :
+   sinon la neige blanche disparaît sur un panneau blanc). */
+var SAISON_NEIGE = {
+  a: ["......WWW................WWWW...",
+      "....WWWHWWW......WW....WWWWHWWW.",
+      "..WWWWWWWWWWW..WWWWWW.WWWWWWWWWW",
+      "WWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWW",
+      "WWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWW",
+      "sWWWWWsssWWWWWWWWsssWWWWWWsssWWs",
+      ".sssss...ssssssss...ssssss...ss."],
+  b: [".........................................................",
+      ".........................................................",
+      ".........................................................",
+      ".........................................................",
+      ".........................................................",
+      ".........................................................",
+      ".........iii....................ii...............iii.....",
+      ".........iii....................ii...............ii......",
+      "..........ii....................i................ii......",
+      "..........ii....................t.................i......",
+      "..........i.......................................t......",
+      "..........t.............................................."],
+  c: ["................WWWW..............",
+      "..............WWWHWWW.............",
+      ".............WWWWWWWWW............",
+      "..............................W...",
+      ".............................WWW..",
+      "...........................ssWWWss",
+      "..............................ss.."]
+};
+(function(){
+  var PAL = {
+    clair:{W:'#f7fbff',H:'#ffffff',s:'#c2d8ee',i:'#d4e7f8',t:'#a9c8e6',O:'#b7cfe6'},
+    sombre:{W:'#e6eef6',H:'#ffffff',s:'#6f8fb0',i:'#cfe2f3',t:'#9fc0e3',O:null}
+  };
+  function svg(rows, pal){
+    var g = rows.map(function(r){ return r.split(''); }), h = g.length, w = 0, x, y;
+    g.forEach(function(r){ w = Math.max(w, r.length); });
+    g.unshift(Array(w+1).join('.').split(''));                 // une rangée en plus pour le contour
+    if(pal.O) for(y=1;y<=h;y++) for(x=0;x<w;x++)
+      if((g[y][x]==='W'||g[y][x]==='H') && g[y-1][x]==='.') g[y-1][x]='O';
+    var s = '';
+    g.forEach(function(r,yy){ var xx=0; while(xx<r.length){ var k=r[xx]; if(!pal[k]){ xx++; continue; } var n=1; while(r[xx+n]===k) n++;
+      s += '<rect x="'+xx+'" y="'+yy+'" width="'+n+'" height="1" fill="'+pal[k]+'"/>'; xx+=n; } });
+    return 'url("data:image/svg+xml,'+encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" width="'+w+'" height="'+(h+1)+'" viewBox="0 0 '+w+' '+(h+1)+'" shape-rendering="crispEdges">'+s+'</svg>')+'")';
+  }
+  var st = document.documentElement.style;
+  ['a','b','c'].forEach(function(k){
+    st.setProperty('--neige-'+k, svg(SAISON_NEIGE[k], PAL.clair));
+    st.setProperty('--neige-'+k+'-s', svg(SAISON_NEIGE[k], PAL.sombre));
+  });
+})();
+</script>
+<style>
+/* ── Jetons de saison : décoratifs uniquement ── */
+html[data-saison="noel"]{
+  --s-houx:#9b1c31; --s-houx-txt:#9b1c31; --s-sapin:#1f5c45; --s-or:#c9a227; --s-or-txt:#8a6420;
+  --s-givre:#dceaf5; --s-neige:#ffffff; --s-ombre-neige:#c9dcee;
+}
+html[data-saison="noel"][data-theme="dark"]{
+  --s-houx:#e05a6b; --s-houx-txt:#f0707f; --s-sapin:#6fbf95; --s-or:#d9b45a; --s-or-txt:#d9b45a;
+  --s-givre:#7fb8e6; --s-neige:#e8eef4; --s-ombre-neige:#5d7a99;
+}
+/* Fond : quelques flocons pixel très discrets */
+html[data-saison="noel"] body{
+  background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='180' height='180' shape-rendering='crispEdges' fill='%2389aee0' fill-opacity='.22'%3E%3Cpath d='M20 18h1v5h-1zM18 20h5v1h-5zM120 60h1v5h-1zM118 62h5v1h-5zM70 130h1v5h-1zM68 132h5v1h-5zM150 150h1v5h-1zM148 152h5v1h-5zM55 70h2v2h-2zM160 25h2v2h-2zM100 100h1v1h-1zM30 160h2v2h-2zM140 110h1v1h-1z'/%3E%3C/svg%3E") !important;
+}
+html[data-saison="noel"][data-theme="dark"] body{
+  background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='180' height='180' shape-rendering='crispEdges' fill='%23ffffff' fill-opacity='.07'%3E%3Cpath d='M20 18h1v5h-1zM18 20h5v1h-5zM120 60h1v5h-1zM118 62h5v1h-5zM70 130h1v5h-1zM68 132h5v1h-5zM150 150h1v5h-1zM148 152h5v1h-5zM55 70h2v2h-2zM160 25h2v2h-2zM100 100h1v1h-1zM30 160h2v2h-2zM140 110h1v1h-1z'/%3E%3C/svg%3E") !important;
+}
+/* Guirlande pixel sous la barre du haut (place réservée : pas de décalage) */
+html[data-saison="noel"] header.topbar{ position:relative; margin-bottom:18px !important; }
+html[data-saison="noel"] header.topbar::after,
+html[data-saison="noel"] header.topbar::before{
+  content:""; position:absolute; left:0; right:0; bottom:-16px; height:18px; pointer-events:none;
+  background-size:72px 18px; background-repeat:repeat-x; image-rendering:pixelated;
+}
+html[data-saison="noel"] header.topbar::after{   /* fil + ampoules éteintes */
+  background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='48' height='12' shape-rendering='crispEdges'%3E%3Cpath fill='%2335504a' d='M0 1h8v1H0zM8 2h8v1H8zM16 3h16v1H16zM32 2h8v1h-8zM40 1h8v1h-8zM5 2h2v1H5zM17 4h2v1h-2zM29 4h2v1h-2zM41 2h2v1h-2z'/%3E%3Cg fill-opacity='.55'%3E%3Cpath fill='%239b1c31' d='M4 3h4v5H4z'/%3E%3Cpath fill='%23c9a227' d='M16 5h4v5h-4z'/%3E%3Cpath fill='%231f5c45' d='M28 5h4v5h-4z'/%3E%3Cpath fill='%235aa9ff' d='M40 3h4v5h-4z'/%3E%3C/g%3E%3C/svg%3E");
+}
+html[data-saison="noel"] header.topbar::before{  /* ampoules allumées (une sur deux clignote) */
+  z-index:1;
+  background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='48' height='12' shape-rendering='crispEdges'%3E%3Cpath fill='%23e23a4f' d='M4 3h4v5H4z'/%3E%3Cpath fill='%23ffd75e' d='M16 5h4v5h-4z'/%3E%3Cpath fill='%2342b883' d='M28 5h4v5h-4z'/%3E%3Cpath fill='%2382c4ff' d='M40 3h4v5h-4z'/%3E%3Cpath fill='%23fff' fill-opacity='.85' d='M5 4h1v1H5zM17 6h1v1h-1zM29 6h1v1h-1zM41 4h1v1h-1z'/%3E%3C/svg%3E");
+  /* Respiration douce (une ampoule ne « claque » pas) + infime scintillement */
+  animation:s-guirlande 3.6s cubic-bezier(.45,0,.55,1) infinite;
+  will-change:opacity;
+}
+@keyframes s-guirlande{ 0%,100%{opacity:1} 46%{opacity:.3} 52%{opacity:.42} 58%{opacity:.3} }
+html[data-saison="noel"][data-motion="reduit"] header.topbar::before{ animation:none; }
+/* La guirlande s'allume à l'arrivée, de gauche à droite */
+html[data-saison="noel"][data-motion="plein"] header.topbar::after,
+html[data-saison="noel"][data-motion="plein"] header.topbar::before{
+  -webkit-mask:linear-gradient(90deg,#000 45%,transparent 55%) 0 0/220% 100% no-repeat;
+          mask:linear-gradient(90deg,#000 45%,transparent 55%) 0 0/220% 100% no-repeat;
+  animation-name:s-guirlande, s-allumage; animation-duration:3.6s, .9s; animation-delay:.9s, 0s;
+  animation-timing-function:cubic-bezier(.45,0,.55,1), cubic-bezier(.23,1,.32,1);
+  animation-iteration-count:infinite, 1; animation-fill-mode:none, both;
+}
+html[data-saison="noel"][data-motion="plein"] header.topbar::after{ animation-name:none, s-allumage; }
+@keyframes s-allumage{ from{ -webkit-mask-position:100% 0; mask-position:100% 0; } to{ -webkit-mask-position:0 0; mask-position:0 0; } }
+/* Bonnet sur le logo (dessiné en JS, voir plus bas) */
+html[data-saison="noel"] .tb-id{ position:relative; }
+/* Le logo fait 34 px (28 / 26 sur tel) ; le bord de fourrure tombe sur le goulot de la fiole */
+.s-bonnet{ position:absolute; pointer-events:none; width:30px; height:16px; left:4px; top:-9px; transform:rotate(-6deg); transform-origin:40% 100%; z-index:1; }
+@media(max-width:700px){ .s-bonnet{ width:25px; height:13px; left:3px; top:-7px; } }
+/* Survol du logo : le bonnet gigote (ressort amorti, une fois) */
+html[data-motion="plein"] .tb-id:hover .s-bonnet{ animation:s-gigote .7s cubic-bezier(.3,0,.3,1); }
+@keyframes s-gigote{ 0%{transform:rotate(-6deg)} 18%{transform:rotate(-15deg)} 40%{transform:rotate(3deg)} 60%{transform:rotate(-10deg)} 80%{transform:rotate(-4deg)} 100%{transform:rotate(-6deg)} }
+/* Neige posée sur TOUS les panneaux : 3 couches pixel de périodes différentes (64, 114, 68 px)
+   qui se chevauchent → le bord ne se répète jamais visiblement. Sprites générés plus haut
+   (SAISON_NEIGE) : congères bosselées + reflets, stalactites, petits paquets qui débordent. */
+html[data-saison="noel"] :is(.glass,.mobile-bottom-nav,.modal,.modal-box,section.fl,.custom-panel,.pal,.ta-dock,
+  .cal-overflow-menu,.next-course-inner,.notes-panel,.datepicker-popup,.params-section-card,.semaine-charge,.pinned-banner-inner){
+  background-image:var(--neige-a), var(--neige-b), var(--neige-c) !important;
+  background-repeat:repeat-x, repeat-x, repeat-x !important;
+  background-position:0 0, 29px 0, 53px 0 !important;
+  background-size:64px 16px, 114px 26px, 68px 16px !important;
+  background-origin:border-box !important;
+}
+html[data-saison="noel"][data-theme="dark"] :is(.glass,.mobile-bottom-nav,.modal,.modal-box,section.fl,.custom-panel,.pal,.ta-dock,
+  .cal-overflow-menu,.next-course-inner,.notes-panel,.datepicker-popup,.params-section-card,.semaine-charge,.pinned-banner-inner){
+  background-image:var(--neige-a-s), var(--neige-b-s), var(--neige-c-s) !important;
+}
+/* La neige a sa propre bande (bord haut transparent de 9 px, peint par le fond du panneau) :
+   elle se pose AU-DESSUS du contenu au lieu de passer sur les titres */
+html[data-saison="noel"] :is(.glass,.modal,.modal-box,section.fl,.custom-panel,.pal,.ta-dock,
+  .cal-overflow-menu,.next-course-inner,.notes-panel,.datepicker-popup,.params-section-card,.semaine-charge,.pinned-banner-inner){
+  border-top-width:9px !important; border-top-color:transparent !important; }
+@media(min-width:701px){ html[data-saison="noel"] .next-course-bar{ border-top:9px solid transparent !important; }
+  html[data-saison="noel"] .next-course-bar .next-course-inner{ border-top-width:1px !important; border-top-color:var(--border) !important; } }
+/* PC : la carte « prochain cours » est un panneau dans un panneau → neige sur celui du dessus */
+@media(min-width:701px){
+  html[data-saison="noel"] .next-course-bar{ background-image:var(--neige-a), var(--neige-b), var(--neige-c) !important;
+    background-repeat:repeat-x, repeat-x, repeat-x !important; background-position:0 0, 29px 0, 53px 0 !important;
+    background-size:64px 16px, 114px 26px, 68px 16px !important; background-origin:border-box !important; }
+  html[data-saison="noel"][data-theme="dark"] .next-course-bar{ background-image:var(--neige-a-s), var(--neige-b-s), var(--neige-c-s) !important; }
+  html[data-saison="noel"] .next-course-bar .next-course-inner.next-course-inner{ background-image:none !important; }   /* doit battre la règle « sombre » */
+}
+/* Petits panneaux et panneaux imbriqués : la même neige, en plus fin (pixel 1,5 px au lieu de 2) */
+html[data-saison="noel"] :is(.glass .next-course-inner,.params-section-card,.mobile-bottom-nav,.cal-overflow-menu,.datepicker-popup){
+  background-size:48px 12px, 86px 20px, 51px 12px !important; }
+/* « Aujourd'hui » : pastille houx + petite étoile d'or */
+html[data-saison="noel"] .cal-day-header.today .day-num,
+html[data-saison="noel"] .cal-day-header.is-today .day-num{ background:var(--s-houx) !important; color:#fff !important; position:relative; }
+html[data-saison="noel"][data-theme="dark"] .cal-day-header.today .day-num{ color:#2a0710 !important; }
+html[data-saison="noel"] .cal-day-header.today .day-num::after{
+  content:""; position:absolute; top:-7px; right:-6px; width:9px; height:9px; image-rendering:pixelated;
+  background:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='9' height='9' shape-rendering='crispEdges' fill='%23e8b923'%3E%3Cpath d='M4 0h1v2H4zM3 2h3v1H3zM0 3h9v1H0zM1 4h7v1H1zM2 5h5v1H2zM2 6h2v1H2zM5 6h2v1H5zM1 7h2v1H1zM6 7h2v1H6z'/%3E%3C/svg%3E") center/contain no-repeat;
+}
+/* L'étoile scintille lentement (opacité seule : le pixel reste net) */
+html[data-saison="noel"][data-motion="plein"] .cal-day-header.today .day-num::after{ animation:s-etoile 5s ease-in-out infinite; }
+@keyframes s-etoile{ 0%,70%,100%{opacity:1} 78%{opacity:.45} 84%{opacity:1} 89%{opacity:.6} }
+/* Bouton neige dans la barre du haut */
+.tb-neige{ display:none; }
+html[data-saison="noel"] .tb-neige{ display:inline-grid; place-items:center; width:40px; height:40px; border-radius:var(--r-md,12px);
+  border:1px solid var(--border); background:var(--surf); color:var(--muted); cursor:pointer; padding:0; flex:none; }
+html[data-saison="noel"] .tb-neige:hover{ color:var(--text); border-color:var(--line); }
+html[data-saison="noel"] .tb-neige[aria-pressed="true"]{ background:var(--s-givre); color:#0b3b66; border-color:transparent; }
+html[data-saison="noel"][data-theme="dark"] .tb-neige[aria-pressed="true"]{ color:#06111f; }
+.tb-neige svg{ width:18px; height:18px; shape-rendering:crispEdges; transition:transform .55s cubic-bezier(.34,1.56,.64,1); }
+html[data-saison="noel"] .tb-neige{ transition:background-color .2s cubic-bezier(.2,0,0,1), color .2s, border-color .2s, transform .12s; }
+html[data-saison="noel"] .tb-neige:active{ transform:scale(.92); }
+.tb-neige[aria-pressed="true"] svg{ transform:rotate(45deg); }
+html[data-motion="reduit"] .tb-neige svg{ transition:none; }
+@media(max-width:700px){ html[data-saison="noel"] .tb-neige{ width:36px; height:36px; margin-left:auto; } }
+/* Canvas de neige : décor pur */
+#s-neige{ position:fixed; inset:0; width:100%; height:100%; pointer-events:none; z-index:640; }
+/* Réglages : choix Auto / Oui / Non */
+.saison-choix{ display:inline-flex; gap:2px; padding:2px; border-radius:999px; background:var(--surf2); border:1px solid var(--border); flex:none; }
+.saison-choix button{ border:0; background:transparent; color:var(--muted); font:600 12px var(--f-ui); padding:6px 12px; min-height:32px; border-radius:999px; cursor:pointer;
+  transition:background-color .2s cubic-bezier(.2,0,0,1), color .2s, box-shadow .2s; }
+.saison-choix button.on{ background:var(--surf); color:var(--text); box-shadow:0 1px 2px rgb(0 0 0 / .12); }
+/* ════════════ NOËL+ : éléments en plus et animations « fêtes » ════════════ */
+/* Boules suspendues dans la barre du haut (PC) */
+#s-boules{ position:absolute; inset:0; pointer-events:none; z-index:2; }
+.s-boule{ position:absolute; top:-2px; transform-origin:50% 0; pointer-events:none; display:flex; flex-direction:column; align-items:center; }
+.s-boule i{ display:block; width:1px; background:color-mix(in oklab,var(--s-or) 70%,var(--muted)); }
+.s-boule svg{ width:20px; height:22px; pointer-events:auto; cursor:pointer; }
+/* Traîneau du Père Noël et pingouin : décor, au-dessus de la page, sous les fenêtres */
+.s-traineau{ position:fixed; left:0; z-index:630; cursor:pointer; will-change:transform; }
+.s-traineau svg{ width:132px; height:27px; display:block; animation:s-flotte .9s ease-in-out infinite alternate; }
+@keyframes s-flotte{ from{ transform:translateY(-3px) rotate(-2deg); } to{ transform:translateY(3px) rotate(1.5deg); } }
+.s-paillette{ position:fixed; left:0; top:0; width:3px; height:3px; pointer-events:none; z-index:629; }
+.s-pingouin{ position:fixed; left:0; bottom:8px; z-index:630; width:36px; height:39px; cursor:pointer; will-change:transform; }
+@media(max-width:700px){ .s-pingouin{ bottom:calc(env(safe-area-inset-bottom,0px) + 68px); } }
+.s-pingouin svg{ position:absolute; inset:0; width:100%; height:100%; }
+.s-pingouin .f2{ visibility:hidden; } .s-pingouin.pas .f1{ visibility:hidden; } .s-pingouin.pas .f2{ visibility:visible; }
+.s-bulle{ position:absolute; bottom:44px; left:50%; transform:translateX(-50%); white-space:nowrap; font:700 11px var(--f-ui); color:var(--text);
+  background:var(--surf); border:1px solid var(--border); border-radius:10px; padding:5px 9px; box-shadow:0 4px 14px rgb(0 0 0 / .12);
+  opacity:0; transition:opacity .25s, transform .35s cubic-bezier(.34,1.56,.64,1); transform:translateX(-50%) translateY(6px) scale(.9); pointer-events:none; }
+.s-pingouin.parle .s-bulle{ opacity:1; transform:translateX(-50%) translateY(0) scale(1); }
+/* Ciel : étoiles qui scintillent et givre dans les coins (derrière le contenu) */
+#s-ambiance{ position:fixed; inset:0; pointer-events:none; z-index:-1; overflow:hidden; }
+#s-ambiance::before{ content:""; position:absolute; inset:0;
+  background:radial-gradient(circle at 0 0, rgb(220 234 245 / .55), transparent 170px), radial-gradient(circle at 100% 0, rgb(220 234 245 / .45), transparent 150px),
+             radial-gradient(circle at 0 100%, rgb(220 234 245 / .35), transparent 140px), radial-gradient(circle at 100% 100%, rgb(220 234 245 / .4), transparent 160px); }
+html[data-theme="dark"] #s-ambiance::before{ opacity:.25; }
+.s-etoile{ position:absolute; width:3px; height:3px; background:#e8b923; opacity:.5; animation:s-scintille var(--d,3s) ease-in-out var(--r,0s) infinite; }
+.s-etoile.croix{ width:7px; height:7px; background:none; }
+.s-etoile.croix::before,.s-etoile.croix::after{ content:""; position:absolute; background:#e8b923; }
+.s-etoile.croix::before{ left:3px; top:0; width:1px; height:7px; } .s-etoile.croix::after{ top:3px; left:0; width:7px; height:1px; }
+html[data-theme="dark"] .s-etoile{ background:#fff6d8; } html[data-theme="dark"] .s-etoile.croix{ background:none; }
+html[data-theme="dark"] .s-etoile.croix::before, html[data-theme="dark"] .s-etoile.croix::after{ background:#fff6d8; }
+@keyframes s-scintille{ 0%,100%{ opacity:.25; } 50%{ opacity:.95; } }
+html[data-motion="reduit"] .s-etoile{ animation:none; opacity:.6; }
+/* Compte à rebours (PC) */
+.s-compte{ display:none; }
+html[data-saison="noel"] .s-compte{ display:inline-flex; align-items:center; gap:6px; height:32px; padding:0 11px; border-radius:999px; flex:none;
+  font:700 12px var(--f-mono); color:var(--s-houx-txt); background:color-mix(in oklab,var(--s-houx) 9%,transparent); border:1px dashed color-mix(in oklab,var(--s-houx) 45%,transparent); }
+.s-compte svg{ width:14px; height:16px; }
+@media(max-width:900px){ html[data-saison="noel"] .s-compte{ display:none; } }
+/* Guirlande miniature sous l'en-tête du jour */
+html[data-saison="noel"] .cal-day-header.today{
+  background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='24' height='6' shape-rendering='crispEdges'%3E%3Cpath fill='%2335504a' d='M0 0h24v1H0z'/%3E%3Cpath fill='%23e23a4f' d='M3 1h2v3H3z'/%3E%3Cpath fill='%23ffd75e' d='M11 1h2v3h-2z'/%3E%3Cpath fill='%2342b883' d='M19 1h2v3h-2z'/%3E%3C/svg%3E") !important;
+  background-repeat:repeat-x !important; background-position:0 0 !important; background-size:40px 10px !important;
+}
+/* État vide : bonhomme de neige */
+html[data-saison="noel"] .cal-empty svg.px{ display:none; }
+html[data-saison="noel"] .cal-empty::before{ content:""; display:block; width:56px; height:64px; margin:0 auto 12px; background:var(--s-bonhomme) center/contain no-repeat; image-rendering:pixelated; }
+html[data-saison="noel"][data-motion="plein"] .cal-empty::before{ animation:s-dandine 2.4s ease-in-out infinite; transform-origin:50% 100%; }
+@keyframes s-dandine{ 0%,100%{ transform:rotate(-3deg); } 50%{ transform:rotate(3deg); } }
+
+/* ── Animations « fêtes » ── */
+/* Cours : ils arrivent suspendus comme des boules, se balancent et se posent */
+html[data-saison="noel"][data-motion="plein"] .cal-event.px-in{ animation-name:s-ev-in; animation-duration:.8s; animation-timing-function:cubic-bezier(.3,0,.2,1); transform-origin:50% 0; }
+@keyframes s-ev-in{ 0%{ opacity:0; transform:translateY(-18px) rotate(-5deg) scale(.95); } 45%{ opacity:1; transform:translateY(2px) rotate(2.2deg); }
+  68%{ transform:translateY(-1px) rotate(-1deg); } 86%{ transform:rotate(.4deg); } 100%{ transform:none; } }
+/* Icônes au clic : petit coup de grelot (balancement depuis le haut) */
+html[data-saison="noel"][data-motion="plein"] .px.px-hop{ animation:s-grelot .55s steps(1,end); transform-origin:50% 0; }
+@keyframes s-grelot{ 0%{transform:none} 14%{transform:rotate(-14deg)} 30%{transform:rotate(11deg)} 46%{transform:rotate(-7deg)} 62%{transform:rotate(4deg)} 78%{transform:rotate(-2deg)} 100%{transform:none} }
+/* Fenêtres : elles s'ouvrent comme un paquet qu'on pose */
+html[data-saison="noel"][data-motion="plein"] .modal, html[data-saison="noel"][data-motion="plein"] .modal-box{ animation:s-paquet .62s cubic-bezier(.3,0,.2,1) backwards; }
+@keyframes s-paquet{ 0%{ opacity:0; transform:translateY(-22px) scale(.92) rotate(-1.5deg); } 55%{ opacity:1; transform:translateY(3px) scale(1.015,.985) rotate(.4deg); }
+  78%{ transform:translateY(-1px) scale(.997,1.006); } 100%{ transform:none; } }
+/* Toast : étiquette de cadeau qui se balance au bout de sa ficelle */
+html[data-saison="noel"] .toast{ background-image:repeating-linear-gradient(90deg,#c8102e 0 8px,#fff 8px 16px) !important; background-size:100% 3px !important; background-repeat:no-repeat !important; }
+html[data-saison="noel"][data-motion="plein"] .toast.show{ animation:s-etiquette .9s cubic-bezier(.3,0,.2,1); transform-origin:50% -20px; }
+@keyframes s-etiquette{ 0%{ transform:translateX(-50%) translateY(-10px) rotate(-7deg); } 35%{ transform:translateX(-50%) rotate(5deg); }
+  58%{ transform:translateX(-50%) rotate(-2.5deg); } 78%{ transform:translateX(-50%) rotate(1deg); } 100%{ transform:translateX(-50%); } }
+/* Barres de progression : sucre d'orge qui défile */
+html[data-saison="noel"] .nc-prog span, html[data-saison="noel"] .ev-progress-fill{
+  background:repeating-linear-gradient(-45deg,#d62e45 0 5px,#ffffff 5px 10px) !important; background-size:14.14px 14.14px !important; }
+html[data-saison="noel"][data-motion="plein"] .nc-prog span, html[data-saison="noel"][data-motion="plein"] .ev-progress-fill{ animation:s-sucre 1.4s linear infinite; }
+@keyframes s-sucre{ to{ background-position:14.14px 0; } }
+/* Éclats : des flocons en croix au lieu de carrés */
+html[data-saison="noel"] .px-burst{ width:7px; height:7px; clip-path:polygon(43% 0,57% 0,57% 43%,100% 43%,100% 57%,57% 57%,57% 100%,43% 100%,43% 57%,0 57%,0 43%,43% 43%); }
+/* Tirer pour actualiser : un flocon qui tourne */
+html[data-saison="noel"] .pull-refresh-spinner{ font-size:0; }
+html[data-saison="noel"] .pull-refresh-spinner::before{ content:"❄" / ""; font-size:18px; color:var(--s-givre); }
+/* Cadeau qui s'ouvre (tâche faite, traîneau) */
+.s-cadeau{ position:fixed; left:0; top:0; width:36px; height:36px; pointer-events:none; z-index:9998; }
+.s-cadeau svg{ position:absolute; left:0; width:36px; height:auto; }
+
+/* Impression : aucune décoration */
+@media print{ html[data-saison="noel"] header.topbar::before, html[data-saison="noel"] header.topbar::after, #s-neige, .s-bonnet, .tb-neige,
+  .s-plus, .s-compte{ display:none !important; }
+  html[data-saison="noel"] body, html[data-saison="noel"] .glass{ background-image:none !important; } }
+</style>
+
+<!-- ═══════════════════════════════════════════════════════════════════════
+     RESPONSIVE TÉLÉPHONE — voir reports/Responsive mobile agréable PWA.md
+     Objectif : l'emploi du temps visible dès l'ouverture (avant : 674 px
+     d'interface au-dessus de la grille sur un 390×844), rien qui déborde à
+     320 px, cibles ≥ 44 px au doigt, rien caché sous la barre du bas ou l'encoche.
+     ═══════════════════════════════════════════════════════════════════════ -->
+<style>
+:root{ --nav-h:0px; --kb:0px; }
+.coi-tel{ display:none !important; }
+/* Toasts : jamais plus larges que l'écran */
+.toast{ max-width:calc(100vw - 32px); white-space:normal !important; text-align:center; }
+/* Panneaux restants en vh → unités qui suivent les barres du navigateur et le clavier */
+html .pal{ max-height:min(80dvh, calc(100dvh - var(--kb) - 24px)) !important; }
+html .custom-panel.params-panel{ max-height:100dvh !important; }
+html .notes-panel{ max-height:70dvh !important; }
+html .fl.fl-pop{ max-height:min(80dvh,620px) !important; }
+/* La neige passe sous la barre du bas et le bouton « Aujourd'hui » */
+#s-neige{ z-index:490 !important; }
+/* Cours courts : on garde heure, salle et titre ; le prof saute plutôt que d'être coupé */
+.cal-event.ev-court .ev-prof{ display:none !important; }
+.cal-event .ev-title{ overflow-wrap:normal; hyphens:auto; }
+
+@media(max-width:700px){
+  :root{ --nav-h:calc(79px + env(safe-area-inset-bottom,0px)); }
+  .coi-tel{ display:flex !important; }
+
+  /* Encoche / barre d'état (viewport-fit=cover + status bar translucide) */
+  html header.topbar{ padding-top:max(8px, env(safe-area-inset-top)) !important;
+    padding-left:max(12px, env(safe-area-inset-left)) !important; padding-right:max(12px, env(safe-area-inset-right)) !important; }
+  html[data-saison="noel"] header.topbar{ margin-bottom:12px !important; }
+
+  /* En-tête du calendrier sur UNE ligne : ‹ titre › ··· (le reste passe dans « ··· ») */
+  html .cal-header{ flex-wrap:nowrap !important; gap:4px !important; padding:8px !important; }
+  html .cal-actions-zone{ order:0 !important; flex:0 0 auto !important; width:auto !important; }
+  html .cal-header-actions > :is(#btn-fav-cal,#btn-hors-ligne,.cal-nav-icon,.freshness-badge){ display:none !important; }
+  html .cal-today-btn{ display:none !important; }
+  html .cal-title-btn{ min-height:44px; }
+  html .cal-overflow-menu{ right:0; left:auto; min-width:250px; max-height:max(220px, calc(100dvh - var(--nav-h) - 330px)); overflow:auto; overscroll-behavior:contain; }
+  html .cal-overflow-item{ min-height:48px; font-size:14px; }
+  /* Heures de la semaine : dans le menu « ··· » (gain : 53 px) */
+  html #week-stats-bar{ display:none !important; }
+
+  /* Carte « en cours / prochain cours » compacte (180 → ~110 px) */
+  html .next-course-bar{ padding:0 !important; margin:6px 0 8px !important; }
+  html .next-course-inner{ padding:10px 14px !important; row-gap:0 !important; column-gap:12px !important;
+    grid-template-areas:"etat chrono" "salle chrono" "cours heures" "prog prog" !important; }
+  html .nc-salle{ font-size:22px !important; margin-top:2px !important; }
+  html .nc-val{ font-size:24px !important; }
+  html .nc-ensuite{ display:none !important; }
+
+  /* Favoris : une seule ligne qui défile au doigt, au lieu d'une puce par ligne */
+  body.edt-on .fav-bar{ flex-wrap:nowrap !important; padding:6px 10px !important; gap:8px !important; min-height:0 !important; }
+  body.edt-on .fav-bar .fav-label{ display:none !important; }
+  body.edt-on .fav-chips{ flex-wrap:nowrap !important; overflow-x:auto; scrollbar-width:none; min-width:0;
+    -webkit-mask:linear-gradient(90deg,#000 86%,transparent); mask:linear-gradient(90deg,#000 86%,transparent); }
+  body.edt-on .fav-chips::-webkit-scrollbar{ display:none; }
+  body.edt-on .fav-chip{ flex:none; }
+  html .sel-resume{ padding:6px 10px !important; }
+
+  /* Onglets des jours : toute la largeur */
+  html .cal-day-tabs{ display:flex; gap:6px; padding:6px 8px !important; }
+  html .cal-day-tab{ flex:1 1 0 !important; min-width:0 !important; min-height:48px !important; }
+
+  /* Lisibilité : 11 px minimum pour les étiquettes, 11,5–12 px pour les données */
+  html :is(.wst-chip,.wst-btn-stats,.cal-day-tab .dt-day,#freshness-text,#labo-txt){ font-size:11px !important; }
+  html .type-badge{ font-size:10.5px !important; }
+  html .cal-event :is(.ev-time,.ev-prof){ font-size:11.5px !important; }
+  html .cal-event .ev-prof{ opacity:.85 !important; }
+  html .ev-live-badge{ font-size:11px !important; }
+  /* Salle sur 2 lignes au lieu d'être coupée */
+  html .cal-event .ev-loc{ white-space:normal !important; overflow-wrap:anywhere; display:-webkit-box; -webkit-line-clamp:2; -webkit-box-orient:vertical; overflow:hidden; }
+
+  /* Tout ce qui flotte en bas se cale sur la vraie hauteur de la barre du bas */
+  html .toast{ bottom:calc(var(--nav-h) + 12px) !important; z-index:9500 !important; }
+  html .fab-today{ bottom:calc(var(--nav-h) + 10px) !important; min-height:44px; padding:12px 18px !important; }
+  html :is(.bandeau-installer,.bandeau-maj,.ta-toast){ bottom:calc(var(--nav-h) + 8px) !important; }
+  html .bandeau-installer{ z-index:510 !important; }
+  html .notes-panel{ bottom:var(--nav-h) !important; }
+  html .s-pingouin{ bottom:calc(var(--nav-h) + 2px) !important; }
+  html .bandeau-maj{ max-width:calc(100vw - 24px); }
+  /* Clavier virtuel : les fenêtres du bas remontent au-dessus */
+  html [id$="-overlay"].open{ padding-bottom:var(--kb) !important; }
+}
+
+/* Au doigt : 44 px minimum, petits contrôles agrandis sans changer le dessin */
+@media(pointer:coarse){
+  html :is(.cal-nav,.cal-overflow-btn,.fc-fermer,.params-close-btn,.custom-close,.modal-x,.tb-neige,.sr-modifier,.fav-pin-btn,.btn-sm,.hl-garder){ min-height:44px !important; }
+  html :is(.cal-nav,.cal-overflow-btn,.fc-fermer,.params-close-btn,.custom-close,.modal-x,.tb-neige){ min-width:44px !important; }
+  html :is(.fc-chip,.jf-btn,.saison-choix button){ min-height:40px !important; }
+  html .fav-chip{ min-height:40px; padding-top:0 !important; padding-bottom:0 !important; }
+  html .fav-chip :is(.fav-star,.fav-del){ display:inline-grid; place-items:center; min-width:28px; min-height:38px; opacity:1 !important; font-size:15px !important; }
+}
+
+/* Téléphone en paysage : la semaine défile de côté au lieu d'écraser 10 colonnes de 64 px */
+@media (orientation:landscape) and (max-height:500px) and (min-width:701px){
+  html #cal-body{ overflow-x:auto !important; overscroll-behavior-x:contain; }
+  html #cal-body > .cal-grid{ min-width:1180px !important; }
+  html header.topbar{ padding-left:max(16px, env(safe-area-inset-left)) !important; padding-right:max(16px, env(safe-area-inset-right)) !important; }
+  html .page{ padding-left:env(safe-area-inset-left); padding-right:env(safe-area-inset-right); }
+}
+</style>
 <body>
 
 <!-- ═══ SPLASH ANIMÉ v2 (lancement à froid de l'appli installée, ou ?splash) ═══
@@ -4102,11 +4491,18 @@ html .mbn-btn:not(.active) .mbn-icon svg.px{ opacity:.8; }
   var sil=''; for(y=7;y<=26;y++){ var cc=y===26?[4,27]:c[y]; sil+='M'+cc[0]+' '+y+'h'+(cc[1]-cc[0]+1)+'v1h-'+(cc[1]-cc[0]+1)+'z'; }
   function px(x,y,col,cls){ return '<rect'+(cls?' class="'+cls+'"':'')+' x="'+x+'" y="'+y+'" width="1" height="1" fill="'+col+'" opacity="0"/>'; }
   var bulles='', eclats='', gouttes='';
-  for(i=0;i<2;i++) bulles+=px(6+Math.floor(Math.random()*20),25,PAL.H,'spb-a');           // bulles pendant la montée
+  // Noël : boule à neige — les bulles deviennent des flocons, bonnet sur la fiole, neige au clic
+  var noel = document.documentElement.dataset.saison==='noel', B = noel ? '#ffffff' : PAL.H;
+  for(i=0;i<2;i++) bulles+=px(6+Math.floor(Math.random()*20),25,B,'spb-a');           // bulles pendant la montée
   for(i=0;i<3;i++){ var bx=13+Math.floor(Math.random()*6);
-    bulles+=px(bx,18,PAL.H,'spb-b');
-    eclats+='<g class="spe" opacity="0">'+[[0,-1],[-1,0],[1,0],[0,1]].map(function(d){return '<rect x="'+(bx+d[0])+'" y="'+(11+d[1])+'" width="1" height="1" fill="'+PAL.H+'"/>';}).join('')+'</g>'; }
-  for(i=0;i<7;i++) gouttes+=px(14+(i%3),7,i%2?PAL.H:'#ffffff','spg');
+    bulles+=px(bx,18,B,'spb-b');
+    eclats+='<g class="spe" opacity="0">'+[[0,-1],[-1,0],[1,0],[0,1]].map(function(d){return '<rect x="'+(bx+d[0])+'" y="'+(11+d[1])+'" width="1" height="1" fill="'+B+'"/>';}).join('')+'</g>'; }
+  for(i=0;i<7;i++) gouttes+=px(14+(i%3),7,i%2?B:'#ffffff','spg');
+  var bonnet='', flocons='';
+  if(noel && window.SAISON_BONNET){
+    SAISON_BONNET.forEach(function(l,yy){ for(var xx=0;xx<l.length;xx++){ var k=l[xx]; if(k!=='.') bonnet+='<rect x="'+(11+xx)+'" y="'+(yy-1)+'" width="1.02" height="1.02" fill="'+SAISON_BONNET_PAL[k]+'"/>'; } });
+    for(i=0;i<12;i++) flocons+=px(Math.floor(Math.random()*36)-2,-3-Math.floor(Math.random()*6),'#ffffff','spn');
+  }
   var tailleCss = Math.round(150*(devicePixelRatio||1)/32)*32/(devicePixelRatio||1);   // 1 px logo = N px physiques entiers
 
   var el=document.createElement('div'); el.id='splash'; el.setAttribute('aria-hidden','true');
@@ -4116,8 +4512,8 @@ html .mbn-btn:not(.active) .mbn-icon svg.px{ opacity:.8; }
     '<g id="sp-cle" opacity="0">'+plages(cle)+'</g>'+bulles+eclats+
     '<g clip-path="url(#sp-sil)"><rect id="sp-flash" x="0" y="0" width="32" height="32" fill="#fff" opacity="0"/>'+
       '<rect id="sp-reflet" x="-6" y="0" width="2" height="40" fill="#fff" opacity="0" transform="skewX(-30)"/></g>'+
-    gouttes+'</svg></div>'+
-    '<div class="sp-mot"><div class="sp-kick">IUT Annecy · R&amp;T</div><div class="sp-nom">EDT Labo <b>RT</b></div></div></div>';
+    gouttes+'<g id="sp-bonnet">'+bonnet+'</g>'+flocons+'</svg></div>'+
+    '<div class="sp-mot"><div class="sp-kick">'+(noel?(window.SAISON&&SAISON.phase==='nouvelan'?'Bonne année':'Joyeuses fêtes')+' · R&amp;T':'IUT Annecy · R&amp;T')+'</div><div class="sp-nom">EDT Labo <b>RT</b></div></div></div>';
   document.body.appendChild(el);
 
   /* ── Mouvement ── */
@@ -4164,6 +4560,17 @@ html .mbn-btn:not(.active) .mbn-icon svg.px{ opacity:.8; }
   // 7c. reflet diagonal (780–1030)
   A(el.querySelector('#sp-reflet'),[{opacity:.55,transform:'skewX(-30) translateX(0)'},{opacity:.55,transform:'skewX(-30) translateX(48px)'}],
     {duration:250,delay:780,easing:'steps(12,end)',fill:'none'});
+  // Noël : le bonnet tombe pile sur le clic, puis la neige descend en pixels
+  if(noel){
+    var bon=el.querySelector('#sp-bonnet'); bon.style.transformBox='fill-box'; bon.style.transformOrigin='50% 100%';
+    A(bon,[{opacity:0,transform:'translateY(-12px)'},{opacity:1,transform:'translateY(-12px)',offset:.01},{opacity:1,transform:'none'}],
+      {duration:100,delay:580,easing:'steps(4,end)'});
+    // atterrissage : écrasé au clic, puis ressort (même courbe que la fiole, ils bougent ensemble)
+    A(bon,[{transform:'scale(1.14,.72)'},{transform:'scale(1.14,.72)',offset:.18},{transform:'none'}],{duration:340,delay:680,easing:RES_POP,fill:'forwards'});
+    $('.spn').forEach(function(f,k){ var h=14+Math.floor(Math.random()*10), d=700+Math.floor(Math.random()*260);
+      A(f,[{opacity:.9,transform:'none'},{opacity:.9,transform:'translate('+((k%2)*2-1)+'px,'+(h-2)+'px)',offset:.85},{opacity:0,transform:'translate(0,'+h+'px)'}],
+        {duration:620,delay:d,easing:'steps(10,end)',fill:'forwards'}); });
+  }
   // mot-symbole
   A(el.querySelector('.sp-mot'),[{opacity:0,transform:'translateY(8px)'},{opacity:1,transform:'none'}],{duration:320,delay:720,easing:'cubic-bezier(.23,1,.32,1)'});
 
@@ -4302,6 +4709,10 @@ try{ matchMedia('(prefers-reduced-motion: reduce)').addEventListener('change', a
     <button class="tb-installer" id="btn-installer" hidden onclick="installerAppli()" title="Installer l'appli (marche aussi hors ligne)">
       <svg class="px" data-px="download" aria-hidden="true" focusable="false"></svg>
       <span>Installer</span>
+    </button>
+    <span class="s-compte" id="s-compte" aria-live="off"></span>
+    <button class="tb-neige" id="btn-neige" type="button" aria-pressed="false" onclick="basculerNeige()" title="Faire neiger (raccourci N)" aria-label="Faire neiger">
+      <svg viewBox="0 0 9 9" aria-hidden="true" fill="currentColor"><path d="M4 0h1v9H4zM0 4h9v1H0zM1 1h1v1H1zM7 1h1v1H7zM1 7h1v1H1zM7 7h1v1H7zM2 2h1v1H2zM6 2h1v1H6zM2 6h1v1H2zM6 6h1v1H6zM3 0h3v1H3zM3 8h3v1H3zM0 3h1v3H0zM8 3h1v3H8z"/></svg>
     </button>
     <button class="tb-afaire" onclick="ouvrirAFaire()" title="Mes tâches (raccourci T)">
       <svg class="px" data-px="todo" aria-hidden="true" focusable="false"></svg>
@@ -4520,6 +4931,22 @@ try{ matchMedia('(prefers-reduced-motion: reduce)').addEventListener('change', a
                 <button class="cal-overflow-item" onclick="closeCalOverflow();shareToday()">
                   <span class="coi-icon">📤</span> Partager ma journée
                 </button>
+                <!-- Téléphone : les actions de la barre passent dans ce menu (une seule ligne d'en-tête) -->
+                <button class="cal-overflow-item coi-tel" onclick="closeCalOverflow();basculerFavoriCal()">
+                  <span class="coi-icon"><svg class="px" data-px="star" aria-hidden="true" focusable="false"></svg></span> <span id="coi-fav-txt">Favori</span>
+                </button>
+                <button class="cal-overflow-item coi-tel" onclick="closeCalOverflow();basculerHorsLigne()">
+                  <span class="coi-icon"><svg class="px" data-px="save" aria-hidden="true" focusable="false"></svg></span> Garder hors ligne
+                </button>
+                <button class="cal-overflow-item coi-tel" onclick="closeCalOverflow();openStatsModal()">
+                  <span class="coi-icon">📊</span> Heures de la semaine
+                </button>
+                <button class="cal-overflow-item coi-tel" onclick="closeCalOverflow();refetchEdt()">
+                  <span class="coi-icon"><svg class="px" data-px="refresh" aria-hidden="true" focusable="false"></svg></span> Recharger
+                </button>
+                <button class="cal-overflow-item coi-tel" onclick="closeCalOverflow();masquerCalendar()">
+                  <span class="coi-icon">✕</span> Fermer l'emploi du temps
+                </button>
               </div>
             </div>
             <button class="cal-nav-icon" onclick="refetchEdt()" title="Recharger l'emploi du temps" id="btn-reload-edt">
@@ -4648,6 +5075,17 @@ try{ matchMedia('(prefers-reduced-motion: reduce)').addEventListener('change', a
           <input type="checkbox" id="dark-toggle">
           <div class="track"></div>
         </label>
+      </div>
+      <div class="custom-row">
+        <div>
+          <div class="custom-row-label">Thème de Noël</div>
+          <div class="custom-row-sub">Auto : du 1er décembre au 6 janvier</div>
+        </div>
+        <div class="saison-choix" role="radiogroup" aria-label="Thème de Noël">
+          <button type="button" data-saison="auto" onclick="choisirSaison('auto')">Auto</button>
+          <button type="button" data-saison="on" onclick="choisirSaison('on')">Oui</button>
+          <button type="button" data-saison="off" onclick="choisirSaison('off')">Non</button>
+        </div>
       </div>
     </div>
 
@@ -5128,13 +5566,10 @@ const roomEvents  = {};
    THEME
    ============================================================ */
 const darkToggle  = document.getElementById('dark-toggle');
-const darkToggle2 = null; // moved to params panel
-const themeIcon   = document.getElementById('theme-icon');
 
 function applyTheme(dark){
   document.documentElement.setAttribute('data-theme', dark?'dark':'light');
   if(darkToggle) darkToggle.checked  = dark;
-  if(themeIcon) themeIcon.textContent = dark ? '🌙' : '☀️';
   localStorage.setItem('ade-dark', dark?'1':'0');
 }
 // basculerThemeAnime (script « motion » en fin de page) ajoute le dévoilement circulaire
@@ -5744,6 +6179,8 @@ function _renderCalendarInterne(){
       const dow = today.getDay();
       emptyMsg = (dow===5||dow===6||dow===0) ? 'Rien de prévu — bon week-end ! 🎉' : 'Journée libre, profite-en ! ☀️';
     }
+    if(window.SAISON && SAISON.on) emptyMsg = SAISON.phase==='nouvelan' ? 'Pas de cours — bonne année ! 🎉'
+      : `Pas de cours ${isMobile?'aujourd’hui':'cette semaine'} — profite des fêtes ❄️`;
     calBody.innerHTML=`<div class="cal-empty">
       <svg class="px" data-px="cal" data-size="48" aria-hidden="true" focusable="false"></svg>
       ${emptyMsg}
@@ -5858,7 +6295,7 @@ function _renderCalendarInterne(){
         const ariaEv=[`${day.toLocaleDateString('fr-FR',{weekday:'long',day:'numeric'})} ${timeStr}`, title, ctype!=='Autre'?ctype:'', salleShort?`salle ${salleShort}`:'', prof,
                       isNE?'non encadré':'', isExam?'examen':'', isCurrent?'en cours':'',
                       hasNote?'avec note':'', openTasks?`${openTasks} tâche${openTasks>1?'s':''}`:''].filter(Boolean).join(', ');
-        html+=`<div class="cal-event ${cc}${isNE?' ev-ne':''}${isExam?' ev-exam':''}${isCurrent?' ev-current':''}${isPast?' ev-past':''}"
+        html+=`<div class="cal-event ${cc}${isNE?' ev-ne':''}${isExam?' ev-exam':''}${isCurrent?' ev-current':''}${isPast?' ev-past':''}${height<96?' ev-court':''}"
           style="--evh:${hue};position:absolute;left:2px;right:2px;top:${Math.max(0,top)}px;height:${height}px"
           data-evkey="${evKey}" role="button" tabindex="0" aria-label="${escapeHtml(ariaEv)}"
           onclick="showEvPopupByKey(event,${evKey})">
@@ -5880,7 +6317,6 @@ function _renderCalendarInterne(){
   calBody.innerHTML=html;
 
   renderWeekStats();
-  updateCountdown();
   updateTodayFab();
   checkEndOfDayCelebration();
   if(typeof updateNotesPanel==='function') updateNotesPanel();
@@ -6197,7 +6633,7 @@ async function shareToday(){
    CONFETTIS — fin de journée / week-end
    ============================================================ */
 function fireConfetti(count=40){
-  const colors=['#ff6b6b','#feca57','#1dd1a1','#54a0ff','#a55eea','#ff9ff3','#48dbfb'];
+  const colors=window.SAISON&&SAISON.on ? SAISON_CONFETTIS : ['#ff6b6b','#feca57','#1dd1a1','#54a0ff','#a55eea','#ff9ff3','#48dbfb'];
   for(let i=0;i<count;i++){
     const el=document.createElement('div');
     el.className='confetti-piece';
@@ -6435,59 +6871,6 @@ async function voirEmploiDuTemps(skipExamPopup=false){
   pushHistory([...ids]);
   updateNextCourseCard();
 }
-
-/* ============================================================
-   CARD SALLE TAGS — affiche la salle en cours sur les cartes
-   ============================================================ */
-function updateCardSalleTags(){
-  const now = new Date();
-  // Pour chaque ID chargé, trouver l'event en cours ou le prochain
-  Object.keys(allEventsById).forEach(id=>{
-    const card = document.getElementById('card-'+id);
-    if(!card) return;
-    const cinfo = card.querySelector('.cinfo');
-    if(!cinfo) return;
-
-    const evs = allEventsById[id] || [];
-    const todayEvs = evs.filter(ev => isSameDay(ev.start, now));
-
-    // En cours maintenant
-    const current = todayEvs.find(ev => ev.start <= now && ev.end > now);
-    // Prochain aujourd'hui
-    const next = todayEvs.filter(ev => ev.start > now).sort((a,b)=>a.start-b.start)[0];
-
-    const target = current || next;
-    let tag = cinfo.querySelector('.card-salle-tag');
-
-    if(!target){
-      if(tag) tag.remove();
-      return;
-    }
-
-    const loc = target.location || '';
-    const m = loc.match(/\b([A-Z]\d{3,4}[a-z]?)\b/i);
-    const salle = m ? m[1] : '';
-    if(!salle){ if(tag) tag.remove(); return; }
-
-    const examMark = isExamEvent(target);
-    const label = current
-      ? (examMark ? `📍 ${salle} · EXAM` : `📍 ${salle}`)
-      : `→ ${salle}`;
-
-    if(!tag){
-      tag = document.createElement('div');
-      tag.className = 'card-salle-tag';
-      cinfo.appendChild(tag);
-    }
-    tag.textContent = label;
-    tag.className = 'card-salle-tag' + (examMark ? ' is-exam' : '');
-    tag.title = current
-      ? `En cours · ${fmtTime(target.start)}–${fmtTime(target.end)}`
-      : `Prochain · ${fmtTime(target.start)}–${fmtTime(target.end)}`;
-  });
-}
-
-// (card salle tags désactivés — remplacés par les LEDs groupes/profs en arrière-plan)
 
 /* ============================================================
    ROOM AVAILABILITY
@@ -6929,6 +7312,7 @@ async function loadFav(i){
 function deleteFav(i){
   const favs=loadFavorites();
   const name=favs[i]?.name||'';
+  const retire=favs[i], defAvant=getDefaultIdx();
   favs.splice(i,1);
   saveFavorites(favs);
   // fix default index
@@ -6936,7 +7320,10 @@ function deleteFav(i){
   if(def===i) setDefaultIdx(-1);
   else if(def>i) setDefaultIdx(def-1);
   renderFavChips();
-  showToast(`🗑 "${name}" supprimé`);
+  // Suppression en un tap (cible petite, facile à toucher par erreur) : on laisse 5 s pour annuler
+  if(retire && typeof taToastAnnuler==='function') taToastAnnuler(`« ${name} » supprimé`, ()=>{
+    const l=loadFavorites(); l.splice(i,0,retire); saveFavorites(l); setDefaultIdx(defAvant); renderFavChips(); });
+  else showToast(`🗑 "${name}" supprimé`);
 }
 
 function openPinModal(){
@@ -6977,7 +7364,7 @@ function startClock(){
     const now=new Date();
     elH.textContent=`${fmt2(now.getHours())}:${fmt2(now.getMinutes())}:${fmt2(now.getSeconds())}`;
     if(elD) elD.textContent=`${DAYS_LONG[now.getDay()]} ${now.getDate()} ${MONTHS_FR[now.getMonth()]}`;
-    if(now.getMinutes()!==_lastMin){ _lastMin=now.getMinutes(); updateCountdown(); updateNextCourseCard(); updateCurrentEventProgress(); }
+    if(now.getMinutes()!==_lastMin){ _lastMin=now.getMinutes(); updateNextCourseCard(); updateCurrentEventProgress(); }
   }
   tick();
   setInterval(tick,1000);
@@ -7015,9 +7402,6 @@ function sortirKiosk(){
   document.documentElement.classList.remove('kiosk');
   clearInterval(_kioskTimer); _kioskTimer = null;
 }
-function basculerKiosk(){
-  document.documentElement.classList.contains('kiosk') ? sortirKiosk() : entrerKiosk();
-}
 document.addEventListener('keydown', e=>{
   if(e.key === 'Escape' && document.documentElement.classList.contains('kiosk')) sortirKiosk();
 });
@@ -7034,7 +7418,7 @@ const PROFIL_PREFIXE = 'RT1-';
 // Un code reçu ne doit jamais pouvoir écrire n'importe où dans localStorage.
 const PROFIL_CLES = [
   'ade-taches',
-  'ade-dark','ade-color','ade-custom-hex','ade-eco','ade-sound',
+  'ade-dark','ade-color','ade-custom-hex','ade-eco','ade-sound','ade-saison',
   'ade-exam-auto','ade-cursor-anim','ade-robot-anim','ade-cursor-rot-threshold',
   'ade-shake-today','ade-hist-disabled','ade-active-tab',
   'ade-favorites','ade-fav-default','ade-pinned-exams','ade-subject-hues-v2',
@@ -7849,23 +8233,6 @@ function filterCards(gk, q){
 /* ============================================================
    SHAREABLE URL
    ============================================================ */
-function copyShareUrl(){
-  if(!selected.size){showToast('⚠️ Rien à partager');return;}
-  const ids=[...selected].join(',');
-  const url=new URL(location.href);
-  url.hash='sel='+ids;
-  const str=url.toString();
-  if(navigator.clipboard){
-    navigator.clipboard.writeText(str).then(()=>showToast('🔗 Lien copié !')).catch(()=>_fallbackCopy(str));
-  } else { _fallbackCopy(str); }
-}
-function _fallbackCopy(str){
-  const ta=document.createElement('textarea');
-  ta.value=str;Object.assign(ta.style,{position:'fixed',opacity:'0'});
-  document.body.appendChild(ta);ta.select();
-  try{document.execCommand('copy');showToast('🔗 Lien copié !');}catch(e){showToast('⚠️ Copie échouée');}
-  document.body.removeChild(ta);
-}
 let _semaineDepuisLien = null;
 function loadFromHash(){
   try{
@@ -8045,30 +8412,6 @@ function renderWeekStats(){
     // Onglet en arrière-plan : les images d'animation sont suspendues, la valeur finale doit s'afficher quand même
     setTimeout(()=>{ if(nb.isConnected) nb.textContent=totalH; }, 450);
   }
-}
-
-/* ============================================================
-   COUNTDOWN TO NEXT COURSE
-   ============================================================ */
-function updateCountdown(){
-  const badge=document.getElementById('countdown-badge');
-  const val=document.getElementById('countdown-val');
-  if(!badge||!val) return;
-  const now=new Date();
-  const allEvs=[];
-  Object.values(allEventsById).forEach(evs=>{
-    (evs||[]).forEach(ev=>{if(ev.start>now) allEvs.push(ev);});
-  });
-  if(!allEvs.length){badge.style.display='none';return;}
-  allEvs.sort((a,b)=>a.start-b.start);
-  const next=allEvs[0];
-  const diffMs=next.start-now;
-  const diffH=Math.floor(diffMs/3600000);
-  const diffM=Math.floor((diffMs%3600000)/60000);
-  badge.style.display='inline-flex';
-  if(diffH>72) val.textContent=`dans ${Math.floor(diffH/24)} j`;
-  else if(diffH>0) val.textContent=`dans ${diffH}h${diffM}m`;
-  else val.textContent=`dans ${diffM} min`;
 }
 
 /* ============================================================
@@ -8585,13 +8928,6 @@ function mbnToday(){
   const calW=document.getElementById('cal-wrapper');
   if(calW&&calW.style.display!=='none') calW.scrollIntoView({behavior:'smooth',block:'start'});
   updateMbnState('today');
-}
-function mbnWeek(){
-  const calW=document.getElementById('cal-wrapper');
-  if(calW&&calW.style.display!=='none') calW.scrollIntoView({behavior:'smooth',block:'start'});
-  else window.scrollTo({top:0,behavior:'smooth'});
-  haptic();
-  updateMbnState('week');
 }
 function mbnFavs(){
   const favBar=document.getElementById('fav-bar');
@@ -9183,9 +9519,6 @@ function soundNavWeek(dir){ son('nav',{dir}); }
 function soundNavDay(dir){ son('jour',{dir}); }
 function soundFavLoad(){ son('succes'); }
 function soundPin(){ son('epingle'); }
-function soundToast(){ son('on'); }
-function soundNowLineCross(){ /* silence : événement automatique */ }
-function _playTone(){ /* ancien moteur retiré */ }
 
 
 
@@ -9224,18 +9557,6 @@ loadFav = async function(i){
 // Désactivé par défaut : on l'active dans Paramètres → Sons
 let _soundEnabled = localStorage.getItem('ade-sound') === '1';
 
-function toggleSound(){
-  _soundEnabled = !_soundEnabled;
-  localStorage.setItem('ade-sound', _soundEnabled?'1':'0');
-  showToast(_soundEnabled ? '🔔 Sons activés' : '🔕 Sons désactivés');
-  updateSoundBtn();
-  if(_soundEnabled) soundToast();
-}
-function updateSoundBtn(){
-  const icon = _soundEnabled ? '🔔' : '🔕';
-  const btnG = document.getElementById('sound-toggle-btn-global');
-  if(btnG){ btnG.textContent = icon; btnG.title = _soundEnabled ? 'Sons activés — cliquer pour couper' : 'Sons coupés — cliquer pour activer'; }
-}
 
 
 /* ============================================================
@@ -9400,21 +9721,10 @@ function printCalendar(){
 // Anciens noms (encore appelés ailleurs) → palette. Les clics ordinaires,
 // le survol et la saisie restent silencieux : trop fréquents (guide Microsoft :
 // « dans le doute, pas de son » ; pas de son sur les événements fréquents).
-function soundClick(){}
-function soundHover(){}
 function soundSearch(){}
 function soundOpen(){ son('ouvrir'); }
-function soundClose(){ son('fermer'); }
 function soundToggleOn(){ son('on'); }
 function soundToggleOff(){ son('off'); }
-function soundSelect(){ son('select'); }
-function soundDeselect(){ son('deselect'); }
-function soundTabSwitch(){}
-function soundDelete(){ son('suppr'); }
-function soundSave(){ son('ajout'); }
-function soundExamOpen(){ son('succes'); }
-function soundDatePick(){ son('jour',{dir:1}); }
-function soundError(){ son('erreur'); }
 
 // Un son seulement pour les actions qui changent quelque chose
 document.addEventListener('click', e=>{
@@ -9450,8 +9760,6 @@ document.getElementById('btn-voir').addEventListener('click', ()=> son('succes')
     header.setAttribute('data-print-date',
       `${now.getDate()}/${now.getMonth()+1}/${now.getFullYear()}`);
   }
-  // Init sound buttons
-  setTimeout(()=>{ updateSoundBtn(); }, 200);
 
   // Overflow menu (⋯) open/close
   window.toggleCalOverflow = function(e){
@@ -9498,7 +9806,6 @@ function onSoundToggleParams(checked){
   _soundEnabled = checked;
   localStorage.setItem('ade-sound', checked ? '1' : '0');   // même clé que la lecture au démarrage
   updateSoundLabelParams();
-  if(typeof updateSoundBtn === 'function') updateSoundBtn();
   if(checked){ const c=sonContexte(); if(c && c.state!=='running') c.resume().catch(()=>{}); son('on'); }
 }
 function updateSoundLabelParams(){
@@ -9544,8 +9851,6 @@ setTimeout(()=>{
     dt.addEventListener('change', ()=>{
       document.documentElement.setAttribute('data-theme', dt.checked?'dark':'light');
       localStorage.setItem('ade-dark', dt.checked?'1':'0');
-      const icon = document.getElementById('theme-icon');
-      if(icon) icon.textContent = dt.checked ? '🌙' : '☀️';
       if(typeof soundToggleOn==='function') dt.checked?soundToggleOn():soundToggleOff();
     });
   }
@@ -9560,59 +9865,6 @@ function openCustom(){ openParams(); }
 /* ============================================================
    EASTER EGGS & INTERACTIVE ELEMENTS
    ============================================================ */
-
-// 1. Particle canvas — tiny floating dots
-(function initParticles(){
-  if(window._ecoMode) return;   // éco : boucle O(n²) + getComputedStyle par frame
-  const canvas = document.getElementById('particles-canvas');
-  if(!canvas) return;
-  const ctx = canvas.getContext('2d');
-  let W, H, particles = [];
-  const N = 55;
-  function resize(){ W=canvas.width=window.innerWidth; H=canvas.height=window.innerHeight; }
-  resize();
-  window.addEventListener('resize', resize);
-  function getAccColor(){
-    const s = getComputedStyle(document.documentElement);
-    const rgb = s.getPropertyValue('--acc-rgb').trim();
-    return rgb || '9,108,181';
-  }
-  for(let i=0;i<N;i++) particles.push({
-    x:Math.random()*1200, y:Math.random()*900,
-    r:Math.random()*2.4+0.5, vx:(Math.random()-.5)*.4, vy:(Math.random()-.5)*.4,
-    o:Math.random()*.45+.05
-  });
-  function draw(){
-    ctx.clearRect(0,0,W,H);
-    const rgb = getAccColor();
-    particles.forEach(p=>{
-      p.x+=p.vx; p.y+=p.vy;
-      if(p.x<0) p.x=W; if(p.x>W) p.x=0;
-      if(p.y<0) p.y=H; if(p.y>H) p.y=0;
-      ctx.beginPath();
-      ctx.arc(p.x,p.y,p.r,0,Math.PI*2);
-      ctx.fillStyle=`rgba(${rgb},${p.o})`;
-      ctx.fill();
-    });
-    // Draw connection lines between close particles
-    for(let i=0;i<particles.length;i++){
-      for(let j=i+1;j<particles.length;j++){
-        const dx=particles[i].x-particles[j].x, dy=particles[i].y-particles[j].y;
-        const d=Math.sqrt(dx*dx+dy*dy);
-        if(d<90){
-          ctx.beginPath();
-          ctx.strokeStyle=`rgba(${rgb},${(1-d/90)*.12})`;
-          ctx.lineWidth=.8;
-          ctx.moveTo(particles[i].x,particles[i].y);
-          ctx.lineTo(particles[j].x,particles[j].y);
-          ctx.stroke();
-        }
-      }
-    }
-    requestAnimationFrame(draw);
-  }
-  draw();
-})();
 
 // 2. Logo click easter egg — flying emojis
 (function initLogoEgg(){
@@ -9661,7 +9913,7 @@ function openCustom(){ openParams(); }
 
 // 4. Confetti burst helper
 function spawnConfetti(cx, cy){
-  const colors=['#ff4500','#ffd700','#4caf50','#2196f3','#9c27b0','#ff69b4','#00bcd4'];
+  const colors=window.SAISON&&SAISON.on ? SAISON_CONFETTIS : ['#ff4500','#ffd700','#4caf50','#2196f3','#9c27b0','#ff69b4','#00bcd4'];
   for(let i=0;i<35;i++){
     const el=document.createElement('div');
     el.className='confetti-piece';
@@ -9739,14 +9991,6 @@ console.log(
   'font-size:20px;font-weight:bold;color:#096cb5',
   'color:#6b7da8;font-size:12px'
 );
-
-// 9. Update sound button global to be hidden (replaced by params)
-setTimeout(()=>{
-  const oldBtn = document.getElementById('sound-toggle-btn-global');
-  if(oldBtn) oldBtn.style.display='none';
-  const oldIcon = document.getElementById('theme-icon');
-  if(oldIcon) oldIcon.style.display='none';
-}, 50);
 
 /* ============================================================
    CURSEUR SVG PHYSIQUE — spring ultra-smooth + rotation inertielle
@@ -10381,7 +10625,7 @@ function pxBurst(x,y,couleur){
   for(let i=0;i<8;i++){
     const a=(i/8)*Math.PI*2+Math.random()*.4, d=18+Math.random()*16;
     const p=document.createElement('div'); p.className='px-burst';
-    p.style.background=i%3===0?'#fff':c;
+    p.style.background=i%3===0?'#fff':(window.SAISON&&SAISON.on ? ['#d62e45','#e8b923','#3aa66f'][i%3] : c);
     document.body.append(p);
     const dx=Math.round(Math.cos(a)*d/2)*2, dy=Math.round(Math.sin(a)*d/2)*2;
     p.animate([
@@ -10855,8 +11099,6 @@ addEventListener('offline',()=>{ hlMajEtat(); showToast('Hors ligne : les 5 dern
 
 if(typeof voirEmploiDuTemps==='function'){
   const voirEnLigne=voirEmploiDuTemps;
-  const edtVisible=()=>document.getElementById('cal-wrapper')?.style.display!=='none'
-                    && document.getElementById('cal-body')?.style.display==='block';
   const injecter=paquet=>{
     try{ sessionStorage.removeItem(sessionCacheKey(paquet.ids)); }catch(e){}
     _sauverSession(paquet.ids, Object.fromEntries(Object.entries(paquet.donnees).map(([id,l])=>
@@ -10997,6 +11239,7 @@ function majBoutonFavCal(){
   btn.setAttribute('aria-pressed', i>=0?'true':'false');
   btn.querySelector('.hl-garder-txt').textContent = i>=0 ? 'En favori' : 'Favori';
   btn.title = i>=0 ? 'Dans les favoris · cliquer pour le retirer' : 'Épingler cette sélection dans les favoris';
+  const t=document.getElementById('coi-fav-txt'); if(t) t.textContent = i>=0 ? 'Retirer des favoris' : 'Ajouter aux favoris';
 }
 function basculerFavoriCal(){
   if(!selected.size) return;
@@ -11253,7 +11496,7 @@ function fcHtml(data, encodedData){
       </div>
       <button class="fc-fermer" onclick="flFermer()" aria-label="Fermer"><svg class="px" data-px="close" aria-hidden="true"></svg></button>
     </div>
-    <h2 class="fc-titre">${escapeHtml(titre)}</h2>
+    <h2 class="fc-titre">${escapeHtml(String(titre).replace(/^\s*[-–—·:]\s*/,''))}</h2>
     <div class="fc-quand">${quand}${rel}</div>
     <div class="fc-lignes">
       ${salle?`<div class="fc-ligne"><svg class="px" data-px="loc" aria-hidden="true"></svg><span class="fc-ligne-val salle">${escapeHtml(salle)}</span>
@@ -11367,7 +11610,6 @@ function fcEditerNote(){
 }
 // Rouvrir la fiche (après épinglage) au même endroit
 function showEvPopupDepuis(enc){ showEvPopup(null, enc); }
-function closePopupOnce(){ flFermer(); }
 
 /* ============================================================
    À FAIRE — tâches liées aux matières et aux cours
@@ -11800,7 +12042,7 @@ const SY_ETAT='ade-sync';            // {code, v, empreinte, date} — propre à
 const SY_META='ade-sync-meta';       // {clé: date de dernière modification locale}
 const SY_SUPPR='ade-taches-suppr';   // {id: date} tâches supprimées
 // Réglages d'appareil (mode éco, curseur, robot, onglet…) volontairement exclus
-const SY_CLES=['ade-dark','ade-color','ade-custom-hex','ade-exam-auto',
+const SY_CLES=['ade-dark','ade-color','ade-custom-hex','ade-exam-auto','ade-saison',
                'ade-favorites','ade-fav-default','ade-pinned-exams','ade-subject-hues-v2'];
 const SY_PREFIXES=['ade-evnote-','ade-weeknote-','ade-weektasks-'];
 const syConcerne=k=>SY_CLES.includes(k)||SY_PREFIXES.some(p=>k.startsWith(p));
@@ -11900,6 +12142,7 @@ function syAppliquer(etat){
     try{ _subjHues=JSON.parse(localStorage.getItem(_SUBJ_HUE_KEY))||_subjHues; }catch(e){}
     const sombre=localStorage.getItem('ade-dark'); if(sombre!==null) applyTheme(sombre==='1');
     const coul=localStorage.getItem('ade-color'); if(coul && !localStorage.getItem('ade-custom-hex')) applyColorTheme(coul);
+    if(typeof appliquerSaison==='function'){ appliquerSaison(); decorerSaison(); majChoixSaison(); }
   }
   if((taches||notes||reglages) && document.getElementById('cal-body')?.style.display==='block') renderCalendar();
   return taches||notes||reglages;
@@ -12305,6 +12548,346 @@ addEventListener('appinstalled',()=>{
 });
 matchMedia('(display-mode: standalone)').addEventListener('change',majInstallation);
 majInstallation();
+</script>
+
+<!-- ═══ THÈME DE NOËL : bonnet, neige, réglage, easter egg ═══ -->
+<script>
+/* Neige : un seul canvas, flocons carrés (pixel), 3 profondeurs, balancement.
+   Jamais plus de 30 s d'affilée (WCAG 2.2.2), pause si l'onglet est caché,
+   rien de spontané en mouvement réduit (le bouton ❄ reste un choix explicite). */
+const Neige=(()=>{
+  let cv,ctx,dpr=1,flocons=[],raf=0,dernier=0,fin=0;
+  const W=()=>innerWidth, H=()=>innerHeight;
+  function taille(){ dpr=Math.min(1.5,devicePixelRatio||1); cv.width=Math.round(W()*dpr); cv.height=Math.round(H()*dpr); }
+  function creer(){ cv=document.createElement('canvas'); cv.id='s-neige'; cv.setAttribute('aria-hidden','true');
+    document.body.appendChild(cv); ctx=cv.getContext('2d'); taille(); addEventListener('resize',taille); }
+  /* z = profondeur : les flocons proches sont plus gros, plus rapides, plus opaques,
+     et le vent les pousse davantage (parallaxe). Chaque flocon apparaît en fondu. */
+  function flocon(){ const z=Math.random();
+    return {x:Math.random()*(W()+80)-40, y:-8-Math.random()*H()*.45, z, s:z<.5?2:z<.85?3:4, v:40+z*80, a:.4+z*.55,
+            ph:Math.random()*6.3, fr:.8+Math.random()*.9, amp:3+z*10, age:0}; }
+  let tps=0, eteint=0;
+  function boucle(t){
+    const dt=Math.min(.05,(t-dernier)/1000); dernier=t; tps+=dt;
+    // Vent : deux sinus lents superposés, jamais d'à-coup
+    const vent=Math.sin(tps*.23)*14+Math.sin(tps*.071+1.7)*9;
+    ctx.setTransform(1,0,0,1,0,0); ctx.clearRect(0,0,cv.width,cv.height);
+    ctx.fillStyle=document.documentElement.dataset.theme==='dark'?'#eef3f8':'#9fc0e3';
+    const encore=Date.now()<fin; let vivants=0;
+    for(const f of flocons){
+      if(f.mort) continue;
+      f.age+=dt; f.y+=f.v*dt; f.x+=vent*(.35+f.z*.9)*dt; f.ph+=dt*f.fr;
+      if(f.y>H()+6 || f.x<-60 || f.x>W()+60){ if(encore) Object.assign(f,flocon(),{y:-8}); else { f.mort=true; continue; } }
+      vivants++;
+      let al=f.a*Math.min(1,f.age/.45);
+      if(eteint){ const k=1-(tps-eteint)/.9; if(k<=0){ f.mort=true; vivants--; continue; } al*=k*k; }   // arrêt demandé : fondu court
+      ctx.globalAlpha=al;
+      // Arrondi au pixel PHYSIQUE (et pas CSS) : net sans saccade à dpr 1,5
+      const s=Math.max(1,Math.round(f.s*dpr));
+      ctx.fillRect(Math.round((f.x+Math.sin(f.ph)*f.amp)*dpr), Math.round(f.y*dpr), s, s);
+    }
+    if(vivants) raf=requestAnimationFrame(boucle); else arreter();
+  }
+  function lancer(ms,nb){
+    if(!cv) creer();
+    const cible=nb||(W()<700?35:70);
+    flocons=flocons.filter(f=>!f.mort); while(flocons.length<cible) flocons.push(flocon());
+    fin=Date.now()+ms; eteint=0;
+    if(!raf && !document.hidden){ dernier=performance.now(); raf=requestAnimationFrame(boucle); }
+    majBouton();
+  }
+  function arreter(){ cancelAnimationFrame(raf); raf=0; flocons=[]; eteint=0; if(ctx) ctx.clearRect(0,0,cv.width,cv.height); majBouton(); }
+  function couper(){ fin=0; eteint=tps||.0001; majBouton(); }   // arrêt à la main : fondu de 0,9 s (fin naturelle : ils finissent de tomber)
+  const actif=()=>Date.now()<fin;
+  function majBouton(){ const b=document.getElementById('btn-neige'); if(b) b.setAttribute('aria-pressed',actif()?'true':'false'); }
+  document.addEventListener('visibilitychange',()=>{
+    if(document.hidden){ cancelAnimationFrame(raf); raf=0; }
+    else if(flocons.length && !raf){ dernier=performance.now(); raf=requestAnimationFrame(boucle); }
+  });
+  return {lancer,couper,actif,arreter};
+})();
+function basculerNeige(){ if(Neige.actif()) Neige.couper(); else Neige.lancer(30000); }
+
+/* Décor dépendant de l'état (rejouable quand le réglage change) */
+function decorerSaison(){
+  const on=window.SAISON&&SAISON.on;
+  document.querySelectorAll('.s-bonnet').forEach(n=>n.remove());
+  const kick=document.querySelector('.tb-kicker');
+  if(kick){ kick.dataset.base=kick.dataset.base||kick.textContent;
+    kick.textContent = on&&SAISON.phase==='noel' ? 'Joyeuses fêtes · R&T' : on&&SAISON.phase==='nouvelan' ? 'Bonne année · R&T' : kick.dataset.base; }
+  if(!on){ Neige.arreter(); return; }
+  const id=document.querySelector('.tb-id');
+  if(id){
+    const L=SAISON_BONNET[0].length, svg=document.createElementNS('http://www.w3.org/2000/svg','svg');
+    svg.setAttribute('viewBox',`0 0 ${L} ${SAISON_BONNET.length}`); svg.setAttribute('class','s-bonnet'); svg.setAttribute('aria-hidden','true');
+    svg.setAttribute('shape-rendering','crispEdges');
+    svg.innerHTML=SAISON_BONNET.map((l,y)=>[...l].map((k,x)=>k==='.'?'':`<rect x="${x}" y="${y}" width="1.02" height="1.02" fill="${SAISON_BONNET_PAL[k]}"/>`).join('')).join('');
+    id.prepend(svg);
+    // Le bonnet tombe sur le logo, s'écrase un peu, se remet droit (après le splash s'il y en a un)
+    if(!pxCalme()) svg.animate([
+      {transform:'translateY(-16px) rotate(-18deg)', opacity:0},
+      {transform:'translateY(0) rotate(-4deg)', opacity:1, offset:.55, easing:'cubic-bezier(.3,0,.2,1)'},
+      {transform:'translateY(1px) rotate(-6deg) scale(1.1,.82)', offset:.7},
+      {transform:'rotate(-7deg) scale(.97,1.05)', offset:.85},
+      {transform:'rotate(-6deg)'}
+    ],{duration:700, delay:document.getElementById('splash')?1500:300, easing:'cubic-bezier(.55,0,.75,.2)', fill:'backwards'});
+  }
+}
+function majChoixSaison(){
+  document.querySelectorAll('.saison-choix button').forEach(b=>{
+    const on=b.dataset.saison===(SAISON.choix||'auto'); b.classList.toggle('on',on); b.setAttribute('aria-checked',on?'true':'false'); b.setAttribute('role','radio'); });
+}
+function choisirSaison(v){
+  try{ localStorage.setItem('ade-saison',v); }catch(e){}
+  const etaitOn=SAISON.on;
+  const faire=()=>{ appliquerSaison(); decorerSaison(); majChoixSaison();
+    if(typeof renderCalendar==='function' && document.body.classList.contains('edt-on')) try{ renderCalendar(); }catch(e){} };
+  // Fondu enchaîné de toute la page quand le décor change (View Transitions), sinon direct
+  appliquerSaison(); const change=SAISON.on!==etaitOn;
+  if(change && document.startViewTransition && !pxCalme()){
+    const vt=document.startViewTransition(faire);
+    vt.ready.catch(()=>{}); vt.finished.catch(()=>{}); vt.updateCallbackDone.catch(()=>{});   // clics rapides : la transition précédente est sautée, sans erreur
+  } else faire();
+  if(change && SAISON.on && !pxCalme()) setTimeout(()=>Neige.lancer(4000),250);
+}
+decorerSaison(); majChoixSaison();
+
+/* Petite averse de bienvenue : 5 s, une fois par jour, jamais en mouvement réduit */
+(function(){
+  if(!SAISON.on || pxCalme()) return;
+  const jour=new Date().toDateString(); let deja=null;
+  try{ deja=localStorage.getItem('ade-neige-jour'); localStorage.setItem('ade-neige-jour',jour); }catch(e){}
+  if(deja===jour && !/[?&]saison=noel\b/.test(location.search)) return;
+  setTimeout(()=>Neige.lancer(5000), document.getElementById('splash')?1700:500);
+})();
+
+/* Raccourci N, et l'œuf de Pâques… de Noël : taper « neige » n'importe où (même dans Chercher) */
+(function(){
+  let tampon='';
+  document.addEventListener('keydown',e=>{
+    if(!SAISON.on || e.ctrlKey||e.metaKey||e.altKey) return;
+    const champ=e.target.closest&&e.target.closest('input,textarea,[contenteditable="true"]');
+    if(e.key&&e.key.length===1){ tampon=(tampon+e.key.toLowerCase()).slice(-5);
+      if(tampon==='neige'){ tampon=''; Neige.lancer(12000, innerWidth<700?70:160); if(typeof showToast==='function') showToast('❄️ Let it snow !'); return; } }
+    if(!champ && (e.key==='n'||e.key==='N') && !document.querySelector('section.fl, [id$="-overlay"].open, .pal-voile')) basculerNeige();
+  });
+})();
+
+/* L'appli reste ouverte du 6 au 7 janvier ? On réévalue au retour au premier plan. */
+document.addEventListener('visibilitychange',()=>{
+  if(document.hidden) return;
+  const avant=SAISON.on+SAISON.phase; appliquerSaison();
+  if(SAISON.on+SAISON.phase!==avant){ decorerSaison(); majChoixSaison(); }
+});
+</script>
+
+<!-- ═══ NOËL+ : sprites, boules, traîneau, pingouin, ciel, animations fêtes ═══
+     Voir reports/Noël plus festif et animations.md. Règle : rien ne bouge au-dessus du texte ;
+     plus un élément bouge, plus il est rare ; tout s'arrête en mouvement réduit. -->
+<script>
+/* Sprite pixel → SVG (plages de même couleur fusionnées) */
+function sPix(rows, pal){
+  const h=rows.length, w=Math.max(...rows.map(r=>r.length)); let s='';
+  rows.forEach((r,y)=>{ let x=0; while(x<r.length){ const k=r[x]; if(!pal[k]){ x++; continue; } let n=1; while(r[x+n]===k) n++;
+    s+=`<rect x="${x}" y="${y}" width="${n}" height="1.02" fill="${pal[k]}"/>`; x+=n; } });
+  return `<svg viewBox="0 0 ${w} ${h}" shape-rendering="crispEdges" aria-hidden="true" focusable="false">${s}</svg>`;
+}
+const SP={
+  boule:["...YY...","..Y..Y..",".CCCCCC.","CCWCCCCC","CWCCCCCC","CCCCCCCC","CCCCCCDC",".CCCCDD.","..CCCC.."],
+  couvercle:["...RR..RR...","..R..RR..R..","...RRRRRR...","LLLLLRRLLLLL","LLLLLRRLLLLL"],
+  boite:[".BBBBRRBBBB.",".BBBBRRBBBB.",".BBBBRRBBBB.",".RRRRRRRRRR.",".BBBBRRBBBB.",".DDDDRRDDDD."],
+  pingouin1:["...RRRR.....","..RRRRRRW...","..WWWWWW....","..KKKKKK....",".KKWWWWKK...",".KWKWWKWK...",".KWWOOWWK...","KKWWWWWWKK..","KKWWWWWWKK..",".KWWWWWWK...",".KWWWWWWK...","..KKKKKK....","..OO..OO...."],
+  pingouin2:["...RRRR.....","..RRRRRRW...","..WWWWWW....","..KKKKKK....",".KKWWWWKK...",".KWKWWKWK...",".KWWOOWWK...","KKWWWWWWKK..","KKWWWWWWKK..",".KWWWWWWK...",".KWWWWWWK...","..KKKKKK....","...OO.OO...."],
+  bonhomme:["....KKKKK.....","....KKKKK.....","...KKKKKKK....","....wWWWw.....","...wWKWKWw....","...WWWOOWW....","....wWWWw.....","..RRRRRRRRR...","...wRWWWWw....","..wWWWKWWWWw..",".wWWWWWWWWWWw.",".WWWWWKWWWWWW.",".WWWWWWWWWWWW.",".wWWWWKWWWWWw.","..wWWWWWWWWw..","...wwwwwwww..."],
+  sapinIcone:["....Y....","...YYY...","....G....","...GGG...","..GGRGG..","...GGG...","..GGGGG..",".GGYGGRG.","GGGGGGGGG","....T...."],
+};
+const PAL_C={ Y:'#e8b923', R:'#c8102e', W:'#ffffff', w:'#c9dcee', K:'#1b2333', O:'#f28c28', G:'#2e8b57', T:'#7a4a22',
+  L:'#1f7a55', B:'#2e9e6e', D:'#1f5c45' };
+const BOULES=[{C:'#d62e45',D:'#8f1426'},{C:'#e8b923',D:'#a87f12'},{C:'#2e9e6e',D:'#1f5c45'},{C:'#4a9be0',D:'#215f99'},{C:'#c06fd8',D:'#7d3a94'},{C:'#f0f4f8',D:'#9fb3c8'}];
+const sBoule=(i)=>sPix(SP.boule,{Y:'#e8b923',W:'rgba(255,255,255,.85)',...BOULES[i%BOULES.length]});
+const sAlea=(a,b)=>a+Math.random()*(b-a);
+const sCalme=()=>typeof pxCalme==='function' && pxCalme();
+let _sTimers=[];
+
+/* ── Cadeau qui s'ouvre : le couvercle saute, une étoile et des flocons sortent ── */
+function sCadeau(x,y){
+  if(sCalme()) return;
+  const el=document.createElement('div'); el.className='s-cadeau s-plus';
+  el.innerHTML=`<div class="c">${sPix(SP.couvercle,PAL_C)}</div><div class="b">${sPix(SP.boite,PAL_C)}</div>`;
+  el.style.transform=`translate(${Math.round(x-18)}px,${Math.round(y-30)}px)`;
+  document.body.append(el);
+  const c=el.querySelector('.c'), b=el.querySelector('.b'); c.style.cssText='position:absolute;left:0;top:0;width:36px'; b.style.cssText='position:absolute;left:0;top:15px;width:36px';
+  el.animate([{transform:el.style.transform+' scale(.3)',opacity:0},{transform:el.style.transform+' scale(1.15,.85)',opacity:1,offset:.45},{transform:el.style.transform+' scale(.95,1.06)',offset:.7},{transform:el.style.transform}],{duration:380,easing:'cubic-bezier(.3,0,.2,1)'});
+  c.animate([{transform:'none'},{transform:'none',offset:.45},{transform:'translate(14px,-26px) rotate(38deg)',opacity:1,offset:.8},{transform:'translate(22px,-12px) rotate(70deg)',opacity:0}],{duration:900,easing:'cubic-bezier(.3,.6,.4,1)',fill:'forwards'});
+  setTimeout(()=>{ if(typeof pxBurst==='function') pxBurst(x,y-14); son('grelot'); },420);
+  el.animate([{opacity:1},{opacity:1,offset:.75},{opacity:0}],{duration:1300,fill:'forwards'}).onfinish=()=>el.remove();
+}
+
+/* ── Sons de fête (seulement si le son est activé dans les réglages) ── */
+SONS.grelot=()=>{ for(let i=0;i<7;i++) sonSouffle({t:i*0.035+Math.random()*0.02, dur:0.05, f:sAlea(6200,9000), q:9, g:0.05});
+  sonCloche({f:N.re6, t:0.02, dur:0.5, g:0.05, ratio:4.2, indice:1.4}); };
+SONS.boiteamusique=()=>{ [N.re6,N.la5,N.fa5,N.re5].forEach((f,i)=>sonCloche({f, t:i*0.11, dur:0.55, g:0.06, ratio:4, indice:1.1})); };
+(()=>{ const t0=SONS.tache, o0=SONS.ouvrir;
+  SONS.tache=()=>{ t0(); if(window.SAISON&&SAISON.on) setTimeout(()=>SONS.grelot(),180); };
+  SONS.ouvrir=()=>{ if(window.SAISON&&SAISON.on) sonCloche({f:N.la5,dur:0.45,g:0.05,ratio:4,indice:1.1}); else o0(); };
+})();
+
+/* ── Tâche faite : en plus des éclats, un cadeau s'ouvre ── */
+(()=>{ const t0=taFeter; taFeter=function(x,y){ t0(x,y); if(SAISON.on){ const cx=x??innerWidth/2, cy=y??innerHeight/2; setTimeout(()=>sCadeau(cx,cy),120); } }; })();
+
+/* ── Navigation entre semaines : un souffle de neige balaie la grille dans le sens du geste ── */
+(()=>{ const n0=naviguerAnime; naviguerAnime=function(dir,faire){
+  if(SAISON.on && !sCalme()){ const g=document.getElementById('cal-body'); if(g){ const r=g.getBoundingClientRect();
+    const col=document.documentElement.dataset.theme==='dark'?'#eef3f8':'#9fc0e3';
+    for(let i=0;i<16;i++){ const p=document.createElement('div'); p.className='px-burst s-plus'; p.style.background=col;
+      const y=r.top+sAlea(20,Math.min(r.height,innerHeight-r.top)-20), x0=dir>0?r.right:r.left, dx=(dir>0?-1:1)*sAlea(r.width*.4,r.width*.9);
+      document.body.append(p);
+      p.animate([{transform:`translate(${x0}px,${y}px)`,opacity:0},{opacity:.9,offset:.2},{transform:`translate(${x0+dx}px,${y+sAlea(-18,18)}px)`,opacity:0}],
+        {duration:sAlea(420,700),delay:i*14,easing:'cubic-bezier(.2,.6,.3,1)',fill:'both'}).onfinish=()=>p.remove(); } } }
+  return n0(dir,faire); }; })();
+
+/* ── Boules suspendues dans la barre du haut (PC) : pendules amortis ── */
+const Boules=(()=>{
+  let liste=[], raf=0, dernier=0, souris=null;
+  function construire(){
+    detruire();
+    const h=document.querySelector('header.topbar'), id=document.querySelector('.tb-id'), hor=document.getElementById('clock-bar');
+    if(!h||!id||!hor||innerWidth<900) return;
+    const hr=h.getBoundingClientRect(), a=id.getBoundingClientRect().right-hr.left+28, b=hor.getBoundingClientRect().left-hr.left-28;
+    if(b-a<90) return;
+    const box=document.createElement('div'); box.id='s-boules'; box.className='s-plus'; h.append(box);
+    const n=Math.max(3,Math.min(7,Math.floor((b-a)/110)));
+    for(let i=0;i<n;i++){
+      const L=Math.round(sAlea(6,26)), el=document.createElement('div'); el.className='s-boule';
+      el.innerHTML=`<i style="height:${L}px"></i>${sBoule(i)}`;
+      el.style.left=Math.round(a+(b-a)*(i+.5)/n-10)+'px'; box.append(el);
+      const o={el,L:L+12,th:sAlea(-.5,.5),om:0};
+      el.querySelector('svg').addEventListener('click',e=>{ o.om+=(Math.random()<.5?-1:1)*sAlea(5,7); reveiller(); son('grelot');
+        if(typeof pxBurst==='function') pxBurst(e.clientX,e.clientY); });
+      liste.push(o);
+      if(!sCalme()) el.animate([{transform:'translateY(-40px)',opacity:0},{transform:'translateY(3px)',opacity:1,offset:.7},{transform:'none'}],
+        {duration:650,delay:300+i*90,easing:'cubic-bezier(.3,0,.2,1)',fill:'backwards'});
+    }
+    if(sCalme()) liste.forEach(o=>{o.th=0;}); dessiner(); reveiller();
+  }
+  function dessiner(){ liste.forEach(o=>{ o.el.style.rotate=(o.th*57.3).toFixed(2)+'deg'; }); }
+  function etape(t){
+    const dt=Math.min(.033,(t-dernier)/1000||.016); dernier=t; let bouge=false;
+    for(const o of liste){
+      const k=420/o.L;                                  // pendule : plus le fil est long, plus il balance lentement
+      o.om+=(-k*Math.sin(o.th)-1.1*o.om)*dt; o.th+=o.om*dt;
+      if(Math.abs(o.th)>.0015||Math.abs(o.om)>.0015) bouge=true;
+    }
+    dessiner(); raf=bouge?requestAnimationFrame(etape):0;
+  }
+  function reveiller(){ if(!raf && liste.length && !sCalme() && !document.hidden){ dernier=performance.now(); raf=requestAnimationFrame(etape); } }
+  // La souris qui passe tout près pousse la boule
+  addEventListener('pointermove',e=>{
+    if(!liste.length||sCalme()) return;
+    const vx=souris?e.clientX-souris.x:0; souris={x:e.clientX,y:e.clientY};
+    for(const o of liste){ const r=o.el.querySelector('svg').getBoundingClientRect();
+      if(Math.abs(e.clientX-(r.left+8))<26 && Math.abs(e.clientY-(r.top+9))<26){ o.om+=Math.max(-3,Math.min(3,vx*.06)); reveiller(); } }
+  },{passive:true});
+  function detruire(){ cancelAnimationFrame(raf); raf=0; liste=[]; document.getElementById('s-boules')?.remove(); }
+  // La barre change de largeur quand l'EDT s'affiche : on raccroche les boules à la nouvelle place
+  let tr, largeur=0; const relancer=()=>{ clearTimeout(tr); tr=setTimeout(()=>{ if(SAISON.on) construire(); },250); };
+  addEventListener('resize',relancer);
+  try{ new ResizeObserver(e=>{ const w=Math.round(e[0].contentRect.width); if(w!==largeur){ largeur=w; relancer(); } }).observe(document.querySelector('header.topbar')); }catch(e){}
+  return {construire,detruire};
+})();
+
+/* ── Le traîneau du Père Noël passe en haut de l'écran (rarement) ── */
+function sTraineau(){
+  if(!SAISON.on || sCalme() || document.hidden || document.querySelector('.s-traineau')) return;
+  // Traîneau + 2 rennes, dessinés en une seule grille (le fil doré les relie)
+  const tr=["...RR.......................................","..RRRW..........................a.a.....a.a",
+    "..PPPR...........................a.......a.","..WWWRR.........................dd......dd.",".RRRRRRR......YY.................ddn.....ddn",
+    "SSSSSSSSSSSSSSY.YYYYYYYYbbbbbbbbbd..bbbbbbbbd.",".SSSSSSSSSSSSS..........bbbbbbbbb..bbbbbbbbb.","..Y........Y............b.b...b.b..b.b...b.b.","YYYYYYYYYYYYYYYY.......b...b.b...bb...b.b...b"];
+  const el=document.createElement('div'); el.className='s-traineau s-plus'; el.title='Ho ho ho !';
+  el.innerHTML=sPix(tr,{R:'#c8102e',W:'#ffffff',P:'#f2c9a0',S:'#a3172c',Y:'#e8b923',b:'#8b5a2b',d:'#6b4220',a:'#5c3a1a',n:'#ff3040'});
+  const y=Math.round(sAlea(70,Math.min(170,innerHeight*.3))); document.body.append(el);
+  const dur=Math.max(7000,innerWidth*7.5);
+  const anim=el.animate([{transform:`translate(-150px,${y+20}px)`},{transform:`translate(${innerWidth*.5}px,${y-14}px)`,offset:.5},{transform:`translate(${innerWidth+20}px,${y+6}px)`}],{duration:dur,easing:'linear'});
+  // Traînée de paillettes dorées
+  const pl=setInterval(()=>{ const r=el.getBoundingClientRect(); if(!r.width) return;
+    const p=document.createElement('div'); p.className='s-paillette s-plus'; p.style.background=Math.random()<.5?'#ffd75e':'#ffffff'; document.body.append(p);
+    p.animate([{transform:`translate(${r.left+4}px,${r.top+20}px)`,opacity:1},{transform:`translate(${r.left-sAlea(4,20)}px,${r.top+sAlea(30,60)}px)`,opacity:0}],
+      {duration:900,easing:'ease-out'}).onfinish=()=>p.remove(); },70);
+  el.addEventListener('click',e=>{ showToast('🎅 Ho ho ho ! Joyeuses fêtes !'); sCadeau(e.clientX,e.clientY+20); son('grelot'); },{once:true});
+  anim.onfinish=()=>{ clearInterval(pl); el.remove(); };
+}
+
+/* ── Le pingouin traverse le bas de l'écran, s'arrête pour dire bonjour ── */
+const PHRASES=['Joyeuses fêtes !','Bon courage pour les partiels ❄','Pense à ton chocolat chaud ☕','Plus que quelques cours !','Brrr… il fait froid en salle C251','Joyeux Noël à toute la promo 🎄'];
+function sPingouin(){
+  if(!SAISON.on || sCalme() || document.hidden || document.querySelector('.s-pingouin')) return;
+  const a=document.activeElement; if(a && /INPUT|TEXTAREA/.test(a.tagName)) return;
+  const el=document.createElement('div'); el.className='s-pingouin s-plus'; el.title='Coucou !';
+  el.innerHTML=`<span class="s-bulle">${PHRASES[Math.floor(Math.random()*PHRASES.length)]}</span>`+
+    sPix(SP.pingouin1,PAL_C).replace('<svg','<svg class="f1"')+sPix(SP.pingouin2,PAL_C).replace('<svg','<svg class="f2"');
+  document.body.append(el);
+  const versGauche=Math.random()<.5, W=innerWidth, x0=versGauche?W+10:-50, x1=versGauche?-50:W+10, xm=W*sAlea(.3,.7);
+  el.querySelectorAll('svg').forEach(s=>{ if(!versGauche) s.style.transform='scaleX(-1)'; });
+  const vitesse=48, d1=Math.abs(xm-x0)/vitesse*1000, pause=2600, d2=Math.abs(x1-xm)/vitesse*1000, tot=d1+pause+d2;
+  const kf=[]; for(let i=0;i<=8;i++){ const t=i/8, x=x0+(xm-x0)*t; kf.push({transform:`translate(${x}px,${i%2?-2:0}px)`,offset:(d1*t)/tot}); }
+  kf.push({transform:`translate(${xm}px,0)`,offset:(d1+pause)/tot});
+  for(let i=1;i<=8;i++){ const t=i/8, x=xm+(x1-xm)*t; kf.push({transform:`translate(${x}px,${i%2?-2:0}px)`,offset:(d1+pause+d2*t)/tot}); }
+  const anim=el.animate(kf,{duration:tot,easing:'linear'});
+  const pas=setInterval(()=>{ const t=anim.currentTime||0; el.classList.toggle('pas', !(t>d1&&t<d1+pause) && !el.classList.contains('pas')); },190);
+  setTimeout(()=>el.classList.add('parle'),d1+150); setTimeout(()=>el.classList.remove('parle'),d1+pause-200);
+  el.addEventListener('click',()=>{ el.querySelectorAll('svg').forEach(s=>s.animate([{translate:'0 0'},{translate:'0 -14px'},{translate:'0 0'}],{duration:420,easing:'cubic-bezier(.3,0,.3,1)'}));
+    if(typeof Neige!=='undefined') Neige.lancer(2500,30); son('grelot'); });
+  anim.onfinish=()=>{ clearInterval(pas); el.remove(); };
+}
+
+/* ── Ciel : étoiles qui scintillent (désynchronisées, lentes) et givre aux coins ── */
+function sAmbiance(){
+  document.getElementById('s-ambiance')?.remove();
+  const a=document.createElement('div'); a.id='s-ambiance'; a.className='s-plus'; a.setAttribute('aria-hidden','true');
+  const n=innerWidth<700?10:22;
+  for(let i=0;i<n;i++){ const s=document.createElement('i'); s.className='s-etoile'+(Math.random()<.3?' croix':'');
+    const cote=Math.random()<.5; s.style.left=(cote?sAlea(.5,6):sAlea(94,99.5))+'%'; s.style.top=sAlea(2,96)+'%';
+    if(innerWidth<700){ s.style.left=sAlea(2,98)+'%'; s.style.top=sAlea(1,10)+'%'; }
+    s.style.setProperty('--d',sAlea(2.4,4.8).toFixed(2)+'s'); s.style.setProperty('--r',(-sAlea(0,4)).toFixed(2)+'s'); a.append(s); }
+  document.body.prepend(a);
+}
+
+/* ── Compte à rebours (PC) ── */
+function sCompte(){
+  const el=document.getElementById('s-compte'); if(!el||!SAISON.on) return;
+  const auj=new Date(), md=SAISON.md, an=auj.getFullYear();
+  let txt;
+  if(md===1224) txt="C'est demain !"; else if(md===1225) txt='Joyeux Noël !';
+  else if(md>1225||md<=106) txt='Bonne année '+(md>1225?an+1:an)+' !';
+  else { const noel=new Date(an,11,25); const j=Math.ceil((noel-new Date(an,auj.getMonth(),auj.getDate()))/864e5); txt=`J-${j} avant Noël`; }
+  el.innerHTML=sPix(SP.sapinIcone,PAL_C)+`<span>${txt}</span>`;
+}
+
+/* ── Chef d'orchestre : construit / retire tout le décor « en plus » ── */
+function noelPlus(){
+  _sTimers.forEach(clearTimeout); _sTimers=[];
+  document.querySelectorAll('.s-plus').forEach(n=>n.remove()); Boules.detruire();
+  if(!SAISON.on) return;
+  // bonhomme de neige des états vides (variable CSS, réutilisée par .cal-empty::before)
+  const svg=sPix(SP.bonhomme,PAL_C).replace('<svg','<svg xmlns="http://www.w3.org/2000/svg"');
+  document.documentElement.style.setProperty('--s-bonhomme',`url("data:image/svg+xml,${encodeURIComponent(svg)}")`);
+  sAmbiance(); sCompte();
+  setTimeout(()=>Boules.construire(), document.getElementById('splash')?1400:150);
+  if(sCalme()) return;
+  // Apparitions rares : traîneau ~ toutes les 3 min (1re fois à 14 s), pingouin ~ toutes les 1,5 min (1re fois à 24 s)
+  const boucle=(fn,premier,min,max)=>{ const go=()=>{ fn(); _sTimers.push(setTimeout(go,sAlea(min,max))); }; _sTimers.push(setTimeout(go,premier)); };
+  boucle(sTraineau,14000,150000,230000);
+  boucle(sPingouin,24000,70000,120000);
+}
+(()=>{ const d0=decorerSaison; decorerSaison=function(){ d0(); noelPlus(); }; })();
+noelPlus();
+
+/* Clavier virtuel : hauteur cachée par le clavier → --kb (iOS n'applique pas interactive-widget) */
+if(window.visualViewport){
+  const majKb=()=>{ const kb=Math.max(0, Math.round(innerHeight - visualViewport.height - visualViewport.offsetTop));
+    document.documentElement.style.setProperty('--kb', (kb>80?kb:0)+'px'); };
+  visualViewport.addEventListener('resize',majKb); visualViewport.addEventListener('scroll',majKb);
+}
 </script>
 </body>
 </html>
